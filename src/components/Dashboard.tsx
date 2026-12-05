@@ -13,12 +13,9 @@ import {
   LeverToggle,
   Porthole,
   Tube,
+  type GaugeReading,
 } from "@/components/instruments";
-import {
-  BIG_FIVE_TRAITS,
-  readBigFive,
-  type BigFiveValue,
-} from "@/lib/bigFive";
+import { BIG_FIVE_TRAITS, readBigFive, type BigFiveValue } from "@/lib/bigFive";
 import {
   EMPTY_OTHER_RESULTS,
   OTHER_TESTS,
@@ -26,11 +23,71 @@ import {
   type OtherResults,
 } from "@/lib/otherTests";
 import { clearPending, readPending, writePending } from "@/lib/pending";
+import {
+  ALIGNMENTS,
+  ELEMENTS,
+  EMPTY_DERIVED,
+  HOUSES,
+  TEMPERAMENTS,
+  alignmentLabel,
+  capitalise,
+  readDerived,
+  type Derived,
+} from "@/lib/profile";
 import { createClient } from "@/lib/supabase/client";
 import { DERIVED_SYSTEMS } from "@/lib/systems";
 import type { TestId } from "@/lib/tests";
 
-const SPIRIT_PICKS = ["Animal", "Dog", "Creature"];
+const DERIVE_MESSAGES = {
+  limit: "That's enough readings for today. Try again tomorrow.",
+  steam: "Archetype is out of steam for this month. Try again soon.",
+  failed: "That didn't work. Try again.",
+} as const;
+
+type InputTimes = { bigFive: string | null; colourPie: string | null };
+const NO_INPUTS: InputTimes = { bigFive: null, colourPie: null };
+
+function gaugeReading(id: string, d: Derived): GaugeReading | null {
+  switch (id) {
+    case "house":
+      return d.house
+        ? {
+            index: HOUSES.indexOf(d.house.primary),
+            count: HOUSES.length,
+            result: d.house.primary,
+            secondary: d.house.secondary,
+          }
+        : null;
+    case "element":
+      return d.element
+        ? {
+            index: ELEMENTS.indexOf(d.element.primary),
+            count: ELEMENTS.length,
+            result: capitalise(d.element.primary),
+            secondary: capitalise(d.element.secondary),
+          }
+        : null;
+    case "alignment": {
+      const a = d.alignment;
+      if (!a) return null;
+      const index = ALIGNMENTS.findIndex(
+        (x) => x.order === a.order && x.moral === a.moral,
+      );
+      return { index, count: ALIGNMENTS.length, result: alignmentLabel(a) };
+    }
+    case "temperament":
+      return d.temperament
+        ? {
+            index: TEMPERAMENTS.indexOf(d.temperament.primary),
+            count: TEMPERAMENTS.length,
+            result: capitalise(d.temperament.primary),
+            secondary: capitalise(d.temperament.secondary),
+          }
+        : null;
+    default:
+      return null;
+  }
+}
 
 type Account = { id: string; email: string | null } | null;
 type OpenModal = "none" | "bigFive" | "signIn" | "upload";
@@ -38,50 +95,79 @@ type OpenModal = "none" | "bigFive" | "signIn" | "upload";
 export function Dashboard() {
   const [account, setAccount] = useState<Account>(null);
   const [bigFive, setBigFive] = useState<BigFiveValue | null>(null);
-  const [otherResults, setOtherResults] = useState<OtherResults>(EMPTY_OTHER_RESULTS);
+  const [otherResults, setOtherResults] =
+    useState<OtherResults>(EMPTY_OTHER_RESULTS);
   const [modal, setModal] = useState<OpenModal>("none");
   const [draft, setDraft] = useState<BigFiveValue | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [uploadTest, setUploadTest] = useState<TestId>("big_five");
+  const [derived, setDerived] = useState<Derived>(EMPTY_DERIVED);
+  const [derivedAt, setDerivedAt] = useState<string | null>(null);
+  const [inputTimes, setInputTimes] = useState<InputTimes>(NO_INPUTS);
+  const [deriving, setDeriving] = useState(false);
+  const [deriveError, setDeriveError] = useState<
+    keyof typeof DERIVE_MESSAGES | null
+  >(null);
   const handledUserId = useRef<string | null>(null);
 
   const refreshResults = useCallback(async (userId: string) => {
-    const { data, error } = await createClient()
-      .from("system_results")
-      .select("system, value, updated_at")
-      .eq("user_id", userId);
+    const supabase = createClient();
+    const [{ data, error }, { data: traitsRow }] = await Promise.all([
+      supabase
+        .from("system_results")
+        .select("system, value, updated_at")
+        .eq("user_id", userId),
+      supabase
+        .from("traits")
+        .select("traits, derived_at")
+        .eq("user_id", userId)
+        .maybeSingle(),
+    ]);
     if (error || !data) return;
 
     setOtherResults(collectOtherResults(data));
-    const row = data.find((r) => r.system === "big_five");
-    const value = row ? readBigFive(row.value) : null;
+    const bigFiveRow = data.find((r) => r.system === "big_five");
+    const colourPieRow = data.find((r) => r.system === "colour_pie");
+    const value = bigFiveRow ? readBigFive(bigFiveRow.value) : null;
     if (value) setBigFive(value);
+
+    setInputTimes({
+      bigFive: bigFiveRow?.updated_at ?? null,
+      colourPie: colourPieRow?.updated_at ?? null,
+    });
+    setDerived(readDerived(data, traitsRow?.traits));
+    setDerivedAt(traitsRow?.derived_at ?? null);
   }, []);
 
-  const loadForUser = useCallback(async (userId: string) => {
-    if (handledUserId.current === userId) return;
-    handledUserId.current = userId;
+  const loadForUser = useCallback(
+    async (userId: string) => {
+      if (handledUserId.current === userId) return;
+      handledUserId.current = userId;
 
-    // Pick up whatever they were doing before signing in.
-    const pending = readPending();
-    if (pending?.system === "open_upload") {
-      clearPending();
-      setUploadTest(pending.test);
-      setModal("upload");
-    } else if (pending?.system === "big_five") {
-      const result = await saveBigFive(readBigFive(pending.value) ?? pending.value);
-      if (result.ok) {
+      // Pick up whatever they were doing before signing in.
+      const pending = readPending();
+      if (pending?.system === "open_upload") {
         clearPending();
-      } else {
-        setDraft(readBigFive(pending.value));
-        setSaveFailed(true);
-        setModal("bigFive");
+        setUploadTest(pending.test);
+        setModal("upload");
+      } else if (pending?.system === "big_five") {
+        const result = await saveBigFive(
+          readBigFive(pending.value) ?? pending.value,
+        );
+        if (result.ok) {
+          clearPending();
+        } else {
+          setDraft(readBigFive(pending.value));
+          setSaveFailed(true);
+          setModal("bigFive");
+        }
       }
-    }
 
-    await refreshResults(userId);
-  }, [refreshResults]);
+      await refreshResults(userId);
+    },
+    [refreshResults],
+  );
 
   useEffect(() => {
     const supabase = createClient();
@@ -92,17 +178,26 @@ export function Dashboard() {
       void loadForUser(user.id);
     });
 
-    const { data: subscription } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_OUT") {
-        handledUserId.current = null;
-        setAccount(null);
-        setBigFive(null);
-        setOtherResults(EMPTY_OTHER_RESULTS);
-      } else if (session?.user && event === "SIGNED_IN") {
-        setAccount({ id: session.user.id, email: session.user.email ?? null });
-        void loadForUser(session.user.id);
-      }
-    });
+    const { data: subscription } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        if (event === "SIGNED_OUT") {
+          handledUserId.current = null;
+          setAccount(null);
+          setBigFive(null);
+          setOtherResults(EMPTY_OTHER_RESULTS);
+          setDerived(EMPTY_DERIVED);
+          setDerivedAt(null);
+          setInputTimes(NO_INPUTS);
+          setDeriveError(null);
+        } else if (session?.user && event === "SIGNED_IN") {
+          setAccount({
+            id: session.user.id,
+            email: session.user.email ?? null,
+          });
+          void loadForUser(session.user.id);
+        }
+      },
+    );
 
     return () => subscription.subscription.unsubscribe();
   }, [loadForUser]);
@@ -144,6 +239,23 @@ export function Dashboard() {
     await createClient().auth.signOut();
   }
 
+  async function readTheRest() {
+    if (!account) return;
+    setDeriving(true);
+    setDeriveError(null);
+    try {
+      const res = await fetch("/api/derive", { method: "POST" });
+      if (res.status === 429) setDeriveError("limit");
+      else if (res.status === 503) setDeriveError("steam");
+      else if (!res.ok) setDeriveError("failed");
+      else await refreshResults(account.id);
+    } catch {
+      setDeriveError("failed");
+    } finally {
+      setDeriving(false);
+    }
+  }
+
   function openUpload(test: TestId) {
     setUploadTest(test);
     if (!account) {
@@ -162,6 +274,36 @@ export function Dashboard() {
 
   const bigFiveFilled = bigFive !== null;
 
+  const inputsReady = Boolean(
+    account && inputTimes.bigFive && inputTimes.colourPie,
+  );
+  const hasReadings = Boolean(
+    derived.house ||
+    derived.element ||
+    derived.alignment ||
+    derived.temperament,
+  );
+  const hasSpirit = Boolean(derived.animal || derived.dog || derived.creature);
+  const latestInput = Math.max(
+    Date.parse(inputTimes.bigFive ?? "") || 0,
+    Date.parse(inputTimes.colourPie ?? "") || 0,
+  );
+  const stale = Boolean(
+    derivedAt && latestInput > (Date.parse(derivedAt) || 0),
+  );
+  const showDerive = inputsReady && (!hasReadings || stale || deriving);
+  const deriveLabel = deriving
+    ? "Reading…"
+    : stale
+      ? "Read again"
+      : "Read the rest";
+
+  const spiritPicks = [
+    { label: "Animal", result: derived.animal },
+    { label: "Dog", result: derived.dog },
+    { label: "Creature", result: derived.creature },
+  ];
+
   const takeTest = (
     <a
       key="take"
@@ -174,7 +316,12 @@ export function Dashboard() {
     </a>
   );
   const upload = (
-    <button key="upload" type="button" className="btn" onClick={() => openUpload("big_five")}>
+    <button
+      key="upload"
+      type="button"
+      className="btn"
+      onClick={() => openUpload("big_five")}
+    >
       Upload a result
     </button>
   );
@@ -194,7 +341,11 @@ export function Dashboard() {
           {account ? (
             <div className="flex items-center gap-3">
               <span className="text-ink">{account.email}</span>
-              <button type="button" className="link-btn" onClick={handleSignOut}>
+              <button
+                type="button"
+                className="link-btn"
+                onClick={handleSignOut}
+              >
                 Sign out
               </button>
             </div>
@@ -209,15 +360,26 @@ export function Dashboard() {
       </header>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Panel title="Big Five" active settled={bigFiveFilled} className="lg:col-span-2">
+        <Panel
+          title="Big Five"
+          active
+          settled={bigFiveFilled}
+          className="lg:col-span-2"
+        >
           <div className="flex flex-wrap justify-around gap-x-4 gap-y-6">
             {BIG_FIVE_TRAITS.map(({ key, label }) => (
-              <Tube key={key} label={label} value={bigFive ? bigFive[key] : null} />
+              <Tube
+                key={key}
+                label={label}
+                value={bigFive ? bigFive[key] : null}
+              />
             ))}
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            {bigFiveFilled ? [typeIt, upload, takeTest] : [takeTest, upload, typeIt]}
+            {bigFiveFilled
+              ? [typeIt, upload, takeTest]
+              : [takeTest, upload, typeIt]}
           </div>
 
           <div
@@ -234,7 +396,11 @@ export function Dashboard() {
                 name,
                 result: otherResults.known[system] ?? null,
               })),
-              { key: "other", name: "Other", result: otherResults.other?.name ?? null },
+              {
+                key: "other",
+                name: "Other",
+                result: otherResults.other?.name ?? null,
+              },
             ].map(({ key, name, result }) => (
               <button
                 key={key}
@@ -243,7 +409,10 @@ export function Dashboard() {
                 onClick={() => openUpload(key as TestId)}
                 aria-label={result ? `${name}: ${result}` : name}
               >
-                <span aria-hidden className={`socket ${result ? "socket-lit" : ""}`} />
+                <span
+                  aria-hidden
+                  className={`socket ${result ? "socket-lit" : ""}`}
+                />
                 <span className="test-btn-name">{result ?? name}</span>
               </button>
             ))}
@@ -259,29 +428,74 @@ export function Dashboard() {
           </div>
         </Panel>
 
-        <Panel title="Readings" className="lg:col-span-2">
+        <Panel
+          title="Readings"
+          active={inputsReady}
+          settled={hasReadings}
+          className="lg:col-span-2"
+        >
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            {DERIVED_SYSTEMS.map((system) => (
-              <Gauge key={system.id} name={system.name} />
+            {DERIVED_SYSTEMS.map((system, i) => (
+              <Gauge
+                key={system.id}
+                name={system.name}
+                reading={gaugeReading(system.id, derived)}
+                delay={i * 200}
+                wobble={deriving}
+              />
             ))}
           </div>
-        </Panel>
-
-        <Panel title="Spirit picks">
-          <div className="flex flex-wrap justify-around gap-4">
-            {SPIRIT_PICKS.map((pick) => (
-              <Porthole key={pick} label={pick} />
-            ))}
-          </div>
-        </Panel>
-
-        <Panel title="Six defining traits" className="lg:col-span-3">
-          <div className="flex flex-wrap items-center gap-6">
-            <div className="flex flex-wrap gap-3">
-              {Array.from({ length: 6 }, (_, i) => (
-                <Bulb key={i} />
-              ))}
+          {showDerive ? (
+            <div className="mt-2 flex flex-col items-center gap-2">
+              <button
+                type="button"
+                className="btn"
+                disabled={deriving}
+                onClick={readTheRest}
+              >
+                {deriveLabel}
+              </button>
+              {deriveError ? (
+                <p role="alert">{DERIVE_MESSAGES[deriveError]}</p>
+              ) : null}
             </div>
+          ) : null}
+        </Panel>
+
+        <Panel title="Spirit picks" settled={hasSpirit}>
+          <div className="flex flex-wrap justify-around gap-4">
+            {spiritPicks.map((pick) => (
+              <Porthole
+                key={pick.label}
+                label={pick.label}
+                result={pick.result}
+              />
+            ))}
+          </div>
+        </Panel>
+
+        <Panel
+          title="Six defining traits"
+          settled={Boolean(derived.traits)}
+          className="lg:col-span-3"
+        >
+          <div className="flex flex-wrap items-center gap-6">
+            <ul className="flex flex-wrap gap-3">
+              {Array.from({ length: 6 }, (_, i) => {
+                const trait = derived.traits?.[i];
+                return (
+                  <li
+                    key={i}
+                    className={`flex flex-col items-center gap-1 ${derived.traits ? "w-[92px]" : ""}`}
+                  >
+                    <Bulb lit={Boolean(trait)} delay={i * 150} />
+                    {trait ? (
+                      <span className="text-ink">{capitalise(trait.name)}</span>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
             <div className="flex h-9 min-w-[220px] flex-1 items-center rounded-[10px] border-2 border-dashed border-bronze-edge bg-well px-4">
               <h3 className="text-[16px] leading-none text-ink">Characters</h3>
             </div>
@@ -306,7 +520,9 @@ export function Dashboard() {
           onClose={() => setModal("none")}
         />
       ) : null}
-      {modal === "signIn" ? <SignInModal onClose={() => setModal("none")} /> : null}
+      {modal === "signIn" ? (
+        <SignInModal onClose={() => setModal("none")} />
+      ) : null}
     </main>
   );
 }
