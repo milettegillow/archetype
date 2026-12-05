@@ -19,6 +19,12 @@ import {
   scaleMax,
   type BigFiveValue,
 } from "@/lib/bigFive";
+import {
+  EMPTY_OTHER_RESULTS,
+  OTHER_TESTS,
+  collectOtherResults,
+  type OtherResults,
+} from "@/lib/otherTests";
 import { clearPending, readPending, writePending } from "@/lib/pending";
 import { createClient } from "@/lib/supabase/client";
 import { DERIVED_SYSTEMS } from "@/lib/systems";
@@ -31,6 +37,7 @@ type OpenModal = "none" | "bigFive" | "signIn";
 export function Dashboard() {
   const [account, setAccount] = useState<Account>(null);
   const [bigFive, setBigFive] = useState<BigFiveValue | null>(null);
+  const [otherResults, setOtherResults] = useState<OtherResults>(EMPTY_OTHER_RESULTS);
   const [modal, setModal] = useState<OpenModal>("none");
   const [draft, setDraft] = useState<BigFiveValue | null>(null);
   const [saving, setSaving] = useState(false);
@@ -56,9 +63,11 @@ export function Dashboard() {
 
     const { data, error } = await createClient()
       .from("system_results")
-      .select("system, value")
+      .select("system, value, updated_at")
       .eq("user_id", userId);
     if (error || !data) return;
+
+    setOtherResults(collectOtherResults(data));
 
     for (const row of data) {
       if (row.system === "big_five") {
@@ -82,6 +91,7 @@ export function Dashboard() {
         handledUserId.current = null;
         setAccount(null);
         setBigFive(null);
+        setOtherResults(EMPTY_OTHER_RESULTS);
       } else if (session?.user && event === "SIGNED_IN") {
         setAccount({ id: session.user.id, email: session.user.email ?? null });
         void loadForUser(session.user.id);
@@ -193,18 +203,36 @@ export function Dashboard() {
 
           <div className="mt-4 flex flex-wrap items-center gap-3">
             {bigFiveFilled ? [typeIt, upload, takeTest] : [takeTest, upload, typeIt]}
-            <div
-              role="group"
-              aria-labelledby="other-results-label"
-              className="ml-auto flex items-center gap-3"
+          </div>
+
+          <div
+            role="group"
+            aria-labelledby="other-tests-label"
+            className="mt-3 flex flex-wrap items-center gap-2"
+          >
+            <span id="other-tests-label" className="mr-1 text-ink">
+              Other tests
+            </span>
+            {OTHER_TESTS.map(({ system, name }) => {
+              const result = otherResults.known[system];
+              return (
+                <button
+                  key={system}
+                  type="button"
+                  className={`btn btn-sm ${result ? "btn-filled" : ""}`}
+                  aria-label={result ? `${name}: ${result}` : name}
+                >
+                  {result ?? name}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              className={`btn btn-sm ${otherResults.other ? "btn-filled" : ""}`}
+              aria-label={otherResults.other ? `Other: ${otherResults.other.name}` : "Other"}
             >
-              <span id="other-results-label" className="text-ink">
-                Other results
-              </span>
-              <button type="button" className="btn">
-                Add
-              </button>
-            </div>
+              {otherResults.other?.name ?? "Other"}
+            </button>
           </div>
         </Panel>
 

@@ -200,3 +200,16 @@ h3 {
   outline-offset: 3px;
   border-radius: 4px;
 }
+
+/* Compact test buttons --------------------------------------------------- */
+
+.btn-sm {
+  height: 32px;
+  padding: 0 12px;
+}
+
+.btn-filled {
+  color: #e0ac68;
+  border-style: solid;
+  border-color: #e0ac68;
+}
