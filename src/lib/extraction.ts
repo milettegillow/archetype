@@ -1,4 +1,4 @@
-import { parseBigFive, type BigFiveValue } from "@/lib/bigFive";
+import { readBigFive, type BigFiveValue } from "@/lib/bigFive";
 import { TEST_NAMES, type TestId } from "@/lib/tests";
 
 export const EXTRACTED_TYPES = [
@@ -187,7 +187,8 @@ export function cleanExtraction(input: unknown): Extracted | null {
   return {
     test_type: test_type as ExtractedType,
     test_name: str(o.test_name) ?? "",
-    big_five: parseBigFive(o.big_five),
+    // Converted to whole percentages, whatever scale the file used.
+    big_five: readBigFive(o.big_five),
     mbti:
       mbti && str(mbti.type, 8)
         ? {

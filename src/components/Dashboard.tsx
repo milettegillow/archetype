@@ -16,8 +16,7 @@ import {
 } from "@/components/instruments";
 import {
   BIG_FIVE_TRAITS,
-  parseBigFive,
-  scaleMax,
+  readBigFive,
   type BigFiveValue,
 } from "@/lib/bigFive";
 import {
@@ -56,7 +55,7 @@ export function Dashboard() {
 
     setOtherResults(collectOtherResults(data));
     const row = data.find((r) => r.system === "big_five");
-    const value = row ? parseBigFive(row.value) : null;
+    const value = row ? readBigFive(row.value) : null;
     if (value) setBigFive(value);
   }, []);
 
@@ -71,11 +70,11 @@ export function Dashboard() {
       setUploadTest(pending.test);
       setModal("upload");
     } else if (pending?.system === "big_five") {
-      const result = await saveBigFive(pending.value);
+      const result = await saveBigFive(readBigFive(pending.value) ?? pending.value);
       if (result.ok) {
         clearPending();
       } else {
-        setDraft(pending.value);
+        setDraft(readBigFive(pending.value));
         setSaveFailed(true);
         setModal("bigFive");
       }
@@ -162,7 +161,6 @@ export function Dashboard() {
   }
 
   const bigFiveFilled = bigFive !== null;
-  const max = bigFive ? scaleMax(bigFive.scale) : 100;
 
   const takeTest = (
     <a
@@ -214,7 +212,7 @@ export function Dashboard() {
         <Panel title="Big Five" active settled={bigFiveFilled} className="lg:col-span-2">
           <div className="flex flex-wrap justify-around gap-x-4 gap-y-6">
             {BIG_FIVE_TRAITS.map(({ key, label }) => (
-              <Tube key={key} label={label} value={bigFive ? bigFive[key] : null} max={max} />
+              <Tube key={key} label={label} value={bigFive ? bigFive[key] : null} />
             ))}
           </div>
 

@@ -7,33 +7,62 @@ export const BIG_FIVE_TRAITS = [
 ] as const;
 
 export type BigFiveTrait = (typeof BIG_FIVE_TRAITS)[number]["key"];
-export type BigFiveScale = "percentile" | "out_of_120";
-export type BigFiveValue = { scale: BigFiveScale } & Record<BigFiveTrait, number>;
 
-export function scaleMax(scale: BigFiveScale) {
-  return scale === "percentile" ? 100 : 120;
+/** What is saved now: whole percentages, 0 to 100. */
+export type BigFiveValue = { scale: "percent" } & Record<BigFiveTrait, number>;
+
+function isWholePercent(n: unknown): n is number {
+  return typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 100;
 }
 
-export function isValidScore(n: unknown, scale: BigFiveScale): n is number {
-  return typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= scaleMax(scale);
-}
-
-/** Returns a clean BigFiveValue, or null if the input is not one. */
-export function parseBigFive(input: unknown): BigFiveValue | null {
+/** Strict check for saving: scale "percent" and whole numbers from 0 to 100. */
+export function parseBigFiveInput(input: unknown): BigFiveValue | null {
   if (!input || typeof input !== "object") return null;
   const raw = input as Record<string, unknown>;
-  const scale = raw.scale;
-  if (scale !== "percentile" && scale !== "out_of_120") return null;
+  if (raw.scale !== "percent") return null;
 
-  const value = { scale } as BigFiveValue;
+  const value = { scale: "percent" } as BigFiveValue;
   for (const { key } of BIG_FIVE_TRAITS) {
     const n = raw[key];
-    if (!isValidScore(n, scale)) return null;
+    if (!isWholePercent(n)) return null;
     value[key] = n;
   }
   return value;
 }
 
-export function formatScore(n: number) {
-  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+/**
+ * Lenient reader for stored rows and extracted results. Accepts "percent",
+ * the older "percentile" (both 0 to 100) and "out_of_120", and returns whole
+ * percentages.
+ */
+export function readBigFive(input: unknown): BigFiveValue | null {
+  if (!input || typeof input !== "object") return null;
+  const raw = input as Record<string, unknown>;
+  const max =
+    raw.scale === "percent" || raw.scale === "percentile"
+      ? 100
+      : raw.scale === "out_of_120"
+        ? 120
+        : null;
+  if (max === null) return null;
+
+  const value = { scale: "percent" } as BigFiveValue;
+  for (const { key } of BIG_FIVE_TRAITS) {
+    const n = raw[key];
+    if (typeof n !== "number" || !Number.isFinite(n) || n < 0 || n > max) return null;
+    value[key] = Math.round((n / max) * 100);
+  }
+  return value;
+}
+
+/** Parses what someone typed: whole number 0 to 100, with an optional "%". */
+export function parsePercentText(text: string): number | null {
+  const cleaned = text.replace(/%/g, "").trim();
+  if (!/^\d{1,3}$/.test(cleaned)) return null;
+  const n = Number(cleaned);
+  return n <= 100 ? n : null;
+}
+
+export function formatPercent(n: number) {
+  return `${Math.round(n)}%`;
 }

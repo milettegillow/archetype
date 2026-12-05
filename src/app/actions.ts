@@ -1,7 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { parseBigFive, type BigFiveValue } from "@/lib/bigFive";
+import { parseBigFiveInput, type BigFiveValue } from "@/lib/bigFive";
 import { cleanExtraction } from "@/lib/extraction";
 import { slugify, type OtherTestId } from "@/lib/tests";
 
@@ -74,7 +74,7 @@ export async function saveBigFive(
   input: unknown,
   uploadId?: string,
 ): Promise<SaveResult> {
-  const value = parseBigFive(input);
+  const value = parseBigFiveInput(input);
   if (!value) return { ok: false, reason: "invalid" };
   if (uploadId !== undefined && !UUID.test(uploadId))
     return { ok: false, reason: "invalid" };

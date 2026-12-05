@@ -1,4 +1,4 @@
-import { formatScore } from "@/lib/bigFive";
+import { formatPercent } from "@/lib/bigFive";
 
 const BRONZE = "#e0ac68";
 const EDGE = "#8f6435";
@@ -10,16 +10,16 @@ const WELL = "#120d09";
 
 type TubeProps = {
   label: string;
+  /** Percentage, 0 to 100. */
   value?: number | null;
-  max?: number;
 };
 
-export function Tube({ label, value = null, max = 100 }: TubeProps) {
-  const fraction = value === null ? 0 : Math.min(Math.max(value / max, 0), 1);
+export function Tube({ label, value = null }: TubeProps) {
+  const fraction = value === null ? 0 : Math.min(Math.max(value / 100, 0), 1);
   return (
     <figure className="flex flex-col items-center gap-2">
       <span className="font-display text-[16px] font-medium leading-none text-bronze">
-        {value === null ? "–" : formatScore(value)}
+        {value === null ? "–" : formatPercent(value)}
       </span>
       <div
         aria-hidden
@@ -28,7 +28,7 @@ export function Tube({ label, value = null, max = 100 }: TubeProps) {
       >
         {value !== null ? (
           <span
-            key={`${value}/${max}`}
+            key={value}
             className="tube-fill absolute inset-x-0 bottom-0"
             style={{ height: `${fraction * 100}%`, background: RIVET }}
           />
