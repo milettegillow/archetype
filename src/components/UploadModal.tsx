@@ -8,6 +8,7 @@ import type { BigFiveValue } from "@/lib/bigFive";
 import { extractedName, mainResult, type Extracted } from "@/lib/extraction";
 import { createClient } from "@/lib/supabase/client";
 import {
+  TEST_LINKS,
   TEST_NAMES,
   uploadHeading,
   type OtherTestId,
@@ -179,6 +180,16 @@ export function UploadModal({ test, userId, onSaved, onClose }: Props) {
     <Modal title={uploadHeading(test)} onClose={onClose}>
       {step.kind === "choose" ? (
         <div className="flex flex-col gap-4">
+          {test !== "big_five" && TEST_LINKS[test] ? (
+            <a
+              className="btn self-start"
+              href={TEST_LINKS[test]}
+              target="_blank"
+              rel="noopener"
+            >
+              Take the test
+            </a>
+          ) : null}
           <label
             onDragOver={(e: DragEvent) => {
               e.preventDefault();

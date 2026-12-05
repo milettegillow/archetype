@@ -30,3 +30,12 @@ export function slugify(name: string) {
     .replace(/^_+|_+$/g, "")
     .slice(0, 40);
 }
+
+/** Free tests linked from the upload modal. "Other" has none. */
+export const TEST_LINKS: Partial<Record<TestId, string>> = {
+  mbti: "https://www.16personalities.com/free-personality-test",
+  enneagram: "https://www.truity.com/test/enneagram-personality-test",
+  disc: "https://www.truity.com/test/disc-personality-test",
+  anatomy_of_love:
+    "https://theanatomyoflove.com/relationship-quizzes/helen-fishers-personality-test/",
+};
