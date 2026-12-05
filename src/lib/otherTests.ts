@@ -34,7 +34,7 @@ export function summariseResult(value: unknown): string | null {
 function otherTestName(system: string, value: unknown): string {
   if (value && typeof value === "object") {
     const obj = value as Record<string, unknown>;
-    for (const field of ["test_name", "testName", "test"]) {
+    for (const field of ["name", "test_name", "testName", "test"]) {
       const v = obj[field];
       if (typeof v === "string" && v.trim()) return v.trim();
     }

@@ -5,6 +5,7 @@ import { saveBigFive } from "@/app/actions";
 import { BigFiveModal } from "@/components/BigFiveModal";
 import { Panel } from "@/components/Panel";
 import { SignInModal } from "@/components/SignInModal";
+import { UploadModal } from "@/components/UploadModal";
 import {
   Bulb,
   ColourDial,
@@ -28,11 +29,12 @@ import {
 import { clearPending, readPending, writePending } from "@/lib/pending";
 import { createClient } from "@/lib/supabase/client";
 import { DERIVED_SYSTEMS } from "@/lib/systems";
+import type { TestId } from "@/lib/tests";
 
 const SPIRIT_PICKS = ["Animal", "Dog", "Creature"];
 
 type Account = { id: string; email: string | null } | null;
-type OpenModal = "none" | "bigFive" | "signIn";
+type OpenModal = "none" | "bigFive" | "signIn" | "upload";
 
 export function Dashboard() {
   const [account, setAccount] = useState<Account>(null);
@@ -42,15 +44,33 @@ export function Dashboard() {
   const [draft, setDraft] = useState<BigFiveValue | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [uploadTest, setUploadTest] = useState<TestId>("big_five");
   const handledUserId = useRef<string | null>(null);
+
+  const refreshResults = useCallback(async (userId: string) => {
+    const { data, error } = await createClient()
+      .from("system_results")
+      .select("system, value, updated_at")
+      .eq("user_id", userId);
+    if (error || !data) return;
+
+    setOtherResults(collectOtherResults(data));
+    const row = data.find((r) => r.system === "big_five");
+    const value = row ? parseBigFive(row.value) : null;
+    if (value) setBigFive(value);
+  }, []);
 
   const loadForUser = useCallback(async (userId: string) => {
     if (handledUserId.current === userId) return;
     handledUserId.current = userId;
 
-    // Save anything they entered before signing in.
+    // Pick up whatever they were doing before signing in.
     const pending = readPending();
-    if (pending?.system === "big_five") {
+    if (pending?.system === "open_upload") {
+      clearPending();
+      setUploadTest(pending.test);
+      setModal("upload");
+    } else if (pending?.system === "big_five") {
       const result = await saveBigFive(pending.value);
       if (result.ok) {
         clearPending();
@@ -61,21 +81,8 @@ export function Dashboard() {
       }
     }
 
-    const { data, error } = await createClient()
-      .from("system_results")
-      .select("system, value, updated_at")
-      .eq("user_id", userId);
-    if (error || !data) return;
-
-    setOtherResults(collectOtherResults(data));
-
-    for (const row of data) {
-      if (row.system === "big_five") {
-        const value = parseBigFive(row.value);
-        if (value) setBigFive(value);
-      }
-    }
-  }, []);
+    await refreshResults(userId);
+  }, [refreshResults]);
 
   useEffect(() => {
     const supabase = createClient();
@@ -138,6 +145,16 @@ export function Dashboard() {
     await createClient().auth.signOut();
   }
 
+  function openUpload(test: TestId) {
+    setUploadTest(test);
+    if (!account) {
+      writePending({ system: "open_upload", test });
+      setModal("signIn");
+      return;
+    }
+    setModal("upload");
+  }
+
   function openBigFive() {
     setDraft(bigFive);
     setSaveFailed(false);
@@ -159,7 +176,7 @@ export function Dashboard() {
     </a>
   );
   const upload = (
-    <button key="upload" type="button" className="btn">
+    <button key="upload" type="button" className="btn" onClick={() => openUpload("big_five")}>
       Upload a result
     </button>
   );
@@ -225,6 +242,7 @@ export function Dashboard() {
                 key={key}
                 type="button"
                 className="test-btn"
+                onClick={() => openUpload(key as TestId)}
                 aria-label={result ? `${name}: ${result}` : name}
               >
                 <span aria-hidden className={`socket ${result ? "socket-lit" : ""}`} />
@@ -279,6 +297,14 @@ export function Dashboard() {
           saving={saving}
           failed={saveFailed}
           onSave={handleSaveBigFive}
+          onClose={() => setModal("none")}
+        />
+      ) : null}
+      {modal === "upload" && account ? (
+        <UploadModal
+          test={uploadTest}
+          userId={account.id}
+          onSaved={() => void refreshResults(account.id)}
           onClose={() => setModal("none")}
         />
       ) : null}
