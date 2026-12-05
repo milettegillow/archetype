@@ -1,12 +1,22 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { saveBigFive } from "@/app/actions";
+import { AskAiModal } from "@/components/AskAiModal";
 import { BigFiveModal } from "@/components/BigFiveModal";
+import { readLlmImport } from "@/lib/llm-import";
 import { ColourPieFlow } from "@/components/ColourPieFlow";
 import { Panel } from "@/components/Panel";
 import { SignInModal } from "@/components/SignInModal";
+import { ResultDrawer, type DrawerTarget } from "@/components/ResultDrawer";
+import { MatchResults } from "@/components/MatchResults";
 import { UploadModal } from "@/components/UploadModal";
+import {
+  readMatchResults,
+  type MatchResults as MatchResultsData,
+} from "@/lib/franchise";
+import { OUT_OF_STEAM } from "@/lib/display";
 import {
   Bulb,
   ColourDial,
@@ -35,7 +45,8 @@ import {
   readDerived,
   type Derived,
 } from "@/lib/profile";
-import { COLOUR_NAMES } from "@/lib/colour-pie-bank";
+import { colourList } from "@/lib/display";
+import type { ArguableSystem } from "@/lib/schemas";
 import {
   clearProgress,
   readColourPie,
@@ -47,9 +58,23 @@ import type { TestId } from "@/lib/tests";
 
 const DERIVE_MESSAGES = {
   limit: "That's enough readings for today. Try again tomorrow.",
-  steam: "Archetype is out of steam for this month. Try again soon.",
+  steam: OUT_OF_STEAM,
   failed: "That didn't work. Try again.",
 } as const;
+
+const MATCH_MESSAGES = {
+  limit: "That's enough franchises for today. Try again tomorrow.",
+  steam: OUT_OF_STEAM,
+  failed: "That didn't work. Try another name.",
+} as const;
+
+type ResultRow = {
+  system: string;
+  value: unknown;
+  updated_at: string | null;
+  reasoning: string | null;
+  source: string | null;
+};
 
 type InputTimes = { bigFive: string | null; colourPie: string | null };
 const NO_INPUTS: InputTimes = { bigFive: null, colourPie: null };
@@ -97,7 +122,7 @@ function gaugeReading(id: string, d: Derived): GaugeReading | null {
 }
 
 type Account = { id: string; email: string | null } | null;
-type OpenModal = "none" | "bigFive" | "signIn" | "upload";
+type OpenModal = "none" | "bigFive" | "signIn" | "upload" | "askAi";
 
 export function Dashboard() {
   const [account, setAccount] = useState<Account>(null);
@@ -118,22 +143,58 @@ export function Dashboard() {
   >(null);
   const [colourPie, setColourPie] = useState<ColourPieVerdict | null>(null);
   const [flow, setFlow] = useState<"closed" | "open" | "autoSubmit">("closed");
+  const [resultRows, setResultRows] = useState<Record<string, ResultRow>>({});
+  const [drawer, setDrawer] = useState<{
+    target: DrawerTarget;
+    autoMessage: string | null;
+  } | null>(null);
+  const router = useRouter();
+  const [completedAt, setCompletedAt] = useState<string | null>(null);
+  const [matches, setMatches] = useState<MatchResultsData[]>([]);
+  const [matchInput, setMatchInput] = useState("");
+  const [matching, setMatching] = useState(false);
+  const [matchError, setMatchError] = useState<
+    keyof typeof MATCH_MESSAGES | null
+  >(null);
+  const [openMatch, setOpenMatch] = useState<MatchResultsData | null>(null);
   const handledUserId = useRef<string | null>(null);
 
   const refreshResults = useCallback(async (userId: string) => {
     const supabase = createClient();
-    const [{ data, error }, { data: traitsRow }] = await Promise.all([
+    const [
+      { data, error },
+      { data: traitsRow },
+      { data: profileRow },
+      { data: matchRows },
+    ] = await Promise.all([
       supabase
         .from("system_results")
-        .select("system, value, updated_at")
+        .select("system, value, updated_at, reasoning, source")
         .eq("user_id", userId),
       supabase
         .from("traits")
         .select("traits, derived_at")
         .eq("user_id", userId)
         .maybeSingle(),
+      supabase
+        .from("profiles")
+        .select("completed_at")
+        .eq("user_id", userId)
+        .maybeSingle(),
+      supabase
+        .from("matches")
+        .select("results, created_at")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: true }),
     ]);
     if (error || !data) return;
+
+    setCompletedAt(profileRow?.completed_at ?? null);
+    setMatches(
+      (matchRows ?? [])
+        .map((m) => readMatchResults(m.results))
+        .filter((m): m is MatchResultsData => !!m),
+    );
 
     setOtherResults(collectOtherResults(data));
     const bigFiveRow = data.find((r) => r.system === "big_five");
@@ -142,6 +203,9 @@ export function Dashboard() {
     if (value) setBigFive(value);
 
     setColourPie(colourPieRow ? readColourPie(colourPieRow.value) : null);
+    setResultRows(
+      Object.fromEntries(data.map((r) => [r.system, r as ResultRow])),
+    );
     setInputTimes({
       bigFive: bigFiveRow?.updated_at ?? null,
       colourPie: colourPieRow?.updated_at ?? null,
@@ -160,6 +224,9 @@ export function Dashboard() {
       if (pending?.system === "colour_pie_submit") {
         clearPending();
         setFlow("autoSubmit");
+      } else if (pending?.system === "open_ask_ai") {
+        clearPending();
+        setModal("askAi");
       } else if (pending?.system === "open_upload") {
         clearPending();
         setUploadTest(pending.test);
@@ -203,6 +270,11 @@ export function Dashboard() {
           setInputTimes(NO_INPUTS);
           setDeriveError(null);
           setColourPie(null);
+          setResultRows({});
+          setCompletedAt(null);
+          setMatches([]);
+          setOpenMatch(null);
+          setDrawer(null);
         } else if (session?.user && event === "SIGNED_IN") {
           setAccount({
             id: session.user.id,
@@ -270,6 +342,54 @@ export function Dashboard() {
     }
   }
 
+  function openSystem(
+    system: ArguableSystem,
+    autoMessage: string | null = null,
+  ) {
+    const row = resultRows[system];
+    if (!row || !account) return;
+    setDrawer({
+      target: {
+        kind: "system",
+        system,
+        value: row.value,
+        reasoning: row.reasoning,
+      },
+      autoMessage,
+    });
+  }
+
+  async function matchFranchise(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const franchise = matchInput.trim();
+    if (!franchise || !account || matching) return;
+    setMatching(true);
+    setMatchError(null);
+    try {
+      const res = await fetch("/api/match", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ franchise }),
+      });
+      if (res.status === 429) setMatchError("limit");
+      else if (res.status === 503) setMatchError("steam");
+      else if (!res.ok) setMatchError("failed");
+      else {
+        const results = readMatchResults(await res.json());
+        if (!results) setMatchError("failed");
+        else {
+          setMatchInput("");
+          setOpenMatch(results);
+          await refreshResults(account.id);
+        }
+      }
+    } catch {
+      setMatchError("failed");
+    } finally {
+      setMatching(false);
+    }
+  }
+
   async function redoColourPie() {
     clearProgress();
     setColourPie(null);
@@ -292,6 +412,15 @@ export function Dashboard() {
       return;
     }
     setModal("upload");
+  }
+
+  function openAskAi() {
+    if (!account) {
+      writePending({ system: "open_ask_ai" });
+      setModal("signIn");
+      return;
+    }
+    setModal("askAi");
   }
 
   function openBigFive() {
@@ -327,9 +456,13 @@ export function Dashboard() {
       : "Read the rest";
 
   const spiritPicks = [
-    { label: "Animal", result: derived.animal },
-    { label: "Dog", result: derived.dog },
-    { label: "Creature", result: derived.creature },
+    { label: "Animal", system: "animal" as const, result: derived.animal },
+    { label: "Dog", system: "dog" as const, result: derived.dog },
+    {
+      label: "Creature",
+      system: "creature" as const,
+      result: derived.creature,
+    },
   ];
 
   const takeTest = (
@@ -359,8 +492,29 @@ export function Dashboard() {
     </button>
   );
 
+  const colourPieRow = resultRows.colour_pie;
+  const llmImport = readLlmImport(resultRows.llm_import?.value);
+  const bigFiveRow = resultRows.big_five;
+  const showRecheck = Boolean(
+    colourPie &&
+    colourPieRow?.source !== "verified" &&
+    bigFiveRow?.updated_at &&
+    colourPieRow?.updated_at &&
+    Date.parse(bigFiveRow.updated_at) > Date.parse(colourPieRow.updated_at),
+  );
+
+  // Keep an open drawer showing the latest saved result.
+  const drawerTarget: DrawerTarget | null =
+    drawer?.target.kind === "system" && resultRows[drawer.target.system]
+      ? {
+          ...drawer.target,
+          value: resultRows[drawer.target.system].value,
+          reasoning: resultRows[drawer.target.system].reasoning,
+        }
+      : (drawer?.target ?? null);
+
   return (
-    <main className="mx-auto flex w-full max-w-[1344px] flex-col gap-4 p-6">
+    <main className="mx-auto flex w-full max-w-[1344px] flex-col gap-4 p-4 md:p-6">
       <header className="flex min-h-12 flex-wrap items-center justify-between gap-4">
         <h1 className="font-display text-[32px] font-bold leading-none text-bronze">
           archetype
@@ -382,7 +536,11 @@ export function Dashboard() {
             <span id="deck-label" className="text-ink">
               Your deck
             </span>
-            <LeverToggle labelId="deck-label" />
+            <LeverToggle
+              labelId="deck-label"
+              active={Boolean(account && completedAt)}
+              onPull={() => router.push("/deck")}
+            />
           </div>
         </div>
       </header>
@@ -444,42 +602,68 @@ export function Dashboard() {
                 <span className="test-btn-name">{result ?? name}</span>
               </button>
             ))}
+            <button type="button" className="test-btn" onClick={openAskAi}>
+              <span
+                aria-hidden
+                className={`socket ${llmImport ? "socket-lit" : ""}`}
+              />
+              <span className="test-btn-name">Ask your AI</span>
+            </button>
           </div>
         </Panel>
 
         <Panel title="Colour pie" active settled={Boolean(colourPie)}>
           <div className="flex flex-col items-center gap-3">
-            <ColourDial displaySize={170} lit={colourPie?.colours ?? []} />
             {colourPie ? (
-              <div className="flex flex-col items-center gap-2 text-center">
-                <h3 className="text-[22px] text-bronze">
-                  {colourPie.colours
-                    .map((c, i) =>
-                      i === 0 ? COLOUR_NAMES[c] : COLOUR_NAMES[c].toLowerCase(),
-                    )
-                    .join(", ")}
-                </h3>
-                {colourPie.reasons.map((r) => (
-                  <p key={r.colour} className="text-ink">
-                    {r.line}
-                  </p>
-                ))}
-                <button
-                  type="button"
-                  className="btn mt-1"
-                  onClick={redoColourPie}
-                >
-                  Redo
-                </button>
+              <div className="flex flex-col items-center gap-3 text-center">
+                <div className="relative flex flex-col items-center gap-2">
+                  <ColourDial displaySize={170} lit={colourPie.colours} />
+                  <h3 className="text-[22px] text-bronze">
+                    {colourList(colourPie.colours)}
+                  </h3>
+                  {colourPie.reasons.map((r) => (
+                    <p key={r.colour} className="text-ink">
+                      {r.line}
+                    </p>
+                  ))}
+                  <button
+                    type="button"
+                    className="hit-area"
+                    aria-label={`Colour pie: ${colourList(colourPie.colours)}`}
+                    onClick={() => openSystem("colour_pie")}
+                  />
+                </div>
+                <div className="flex flex-wrap justify-center gap-3">
+                  {showRecheck ? (
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() =>
+                        openSystem(
+                          "colour_pie",
+                          "My Big Five is in now. Do my colours still fit?",
+                        )
+                      }
+                    >
+                      Check against my Big Five
+                    </button>
+                  ) : null}
+                  <button type="button" className="btn" onClick={redoColourPie}>
+                    Redo
+                  </button>
+                </div>
               </div>
             ) : (
-              <button
-                type="button"
-                className="btn"
-                onClick={() => setFlow("open")}
-              >
-                Start
-              </button>
+              <>
+                <ColourDial displaySize={170} lit={[]} />
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setFlow("open")}
+                >
+                  Start
+                </button>
+              </>
             )}
           </div>
         </Panel>
@@ -490,16 +674,28 @@ export function Dashboard() {
           settled={hasReadings}
           className="lg:col-span-2"
         >
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            {DERIVED_SYSTEMS.map((system, i) => (
-              <Gauge
-                key={system.id}
-                name={system.name}
-                reading={gaugeReading(system.id, derived)}
-                delay={i * 200}
-                wobble={deriving}
-              />
-            ))}
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            {DERIVED_SYSTEMS.map((system, i) => {
+              const reading = gaugeReading(system.id, derived);
+              return (
+                <div key={system.id} className="relative">
+                  <Gauge
+                    name={system.name}
+                    reading={reading}
+                    delay={i * 200}
+                    wobble={deriving}
+                  />
+                  {reading ? (
+                    <button
+                      type="button"
+                      className="hit-area"
+                      aria-label={`${system.name}: ${reading.result}`}
+                      onClick={() => openSystem(system.id as ArguableSystem)}
+                    />
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
           {showDerive ? (
             <div className="mt-2 flex flex-col items-center gap-2">
@@ -521,11 +717,17 @@ export function Dashboard() {
         <Panel title="Spirit picks" settled={hasSpirit}>
           <div className="flex flex-wrap justify-around gap-4">
             {spiritPicks.map((pick) => (
-              <Porthole
-                key={pick.label}
-                label={pick.label}
-                result={pick.result}
-              />
+              <div key={pick.label} className="relative">
+                <Porthole label={pick.label} result={pick.result} />
+                {pick.result ? (
+                  <button
+                    type="button"
+                    className="hit-area"
+                    aria-label={`${pick.label}: ${pick.result}`}
+                    onClick={() => openSystem(pick.system)}
+                  />
+                ) : null}
+              </div>
             ))}
           </div>
         </Panel>
@@ -542,18 +744,71 @@ export function Dashboard() {
                 return (
                   <li
                     key={i}
-                    className={`flex flex-col items-center gap-1 ${derived.traits ? "w-[92px]" : ""}`}
+                    className={`relative flex flex-col items-center gap-1 ${derived.traits ? "w-[92px]" : ""}`}
                   >
                     <Bulb lit={Boolean(trait)} delay={i * 150} />
                     {trait ? (
-                      <span className="text-ink">{capitalise(trait.name)}</span>
+                      <>
+                        <span className="text-ink">
+                          {capitalise(trait.name)}
+                        </span>
+                        <button
+                          type="button"
+                          className="hit-area"
+                          aria-label={capitalise(trait.name)}
+                          onClick={() =>
+                            setDrawer({
+                              target: { kind: "trait", trait },
+                              autoMessage: null,
+                            })
+                          }
+                        />
+                      </>
                     ) : null}
                   </li>
                 );
               })}
             </ul>
-            <div className="flex h-9 min-w-[220px] flex-1 items-center rounded-[10px] border-2 border-dashed border-bronze-edge bg-well px-4">
-              <h3 className="text-[16px] leading-none text-ink">Characters</h3>
+            <div className="flex min-w-[260px] flex-1 flex-col gap-2">
+              <form onSubmit={matchFranchise} className="flex items-end gap-3">
+                <div className="flex flex-1 flex-col gap-1">
+                  <label htmlFor="characters-input">Characters</label>
+                  <input
+                    id="characters-input"
+                    className="field"
+                    placeholder="Any series, book or film"
+                    maxLength={100}
+                    value={matchInput}
+                    disabled={!completedAt || matching}
+                    onChange={(e) => setMatchInput(e.target.value)}
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="btn"
+                  disabled={!completedAt || matching || !matchInput.trim()}
+                >
+                  Match
+                </button>
+              </form>
+              {matching ? <p role="status">Casting…</p> : null}
+              {matchError ? (
+                <p role="alert">{MATCH_MESSAGES[matchError]}</p>
+              ) : null}
+              {matches.length ? (
+                <div className="flex flex-wrap gap-2">
+                  {matches.map((m) => (
+                    <button
+                      key={m.canonical_name}
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setOpenMatch(m)}
+                    >
+                      {m.canonical_name}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
             </div>
           </div>
         </Panel>
@@ -565,6 +820,33 @@ export function Dashboard() {
           saving={saving}
           failed={saveFailed}
           onSave={handleSaveBigFive}
+          onClose={() => setModal("none")}
+        />
+      ) : null}
+      <footer className="pt-2 text-center text-ink">
+        <p>Archetype is for fun. It isn&apos;t a psychological assessment.</p>
+      </footer>
+      {openMatch ? (
+        <MatchResults results={openMatch} onClose={() => setOpenMatch(null)} />
+      ) : null}
+      {drawerTarget && account ? (
+        <ResultDrawer
+          key={
+            drawerTarget.kind === "trait"
+              ? `trait-${drawerTarget.trait.name}`
+              : drawerTarget.system
+          }
+          target={drawerTarget}
+          userId={account.id}
+          autoMessage={drawer?.autoMessage ?? null}
+          onResultChanged={() => void refreshResults(account.id)}
+          onClose={() => setDrawer(null)}
+        />
+      ) : null}
+      {modal === "askAi" && account ? (
+        <AskAiModal
+          saved={llmImport}
+          onSaved={() => void refreshResults(account.id)}
           onClose={() => setModal("none")}
         />
       ) : null}

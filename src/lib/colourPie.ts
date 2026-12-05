@@ -6,6 +6,7 @@ import {
   type Colour,
   type Statement,
 } from "@/lib/colour-pie-bank";
+import { colourPieSchema, validateColourPie } from "@/lib/schemas";
 
 export const TOTAL_STEPS = PAIRS.length + STATEMENT_RANKS.length * 2; // 16
 const STORAGE_KEY = "archetype:colour-pie";
@@ -152,45 +153,13 @@ export type ColourPieVerdict = {
   confidence: "low" | "medium" | "high";
 };
 
-function isColour(x: unknown): x is Colour {
-  return typeof x === "string" && (COLOURS as readonly string[]).includes(x);
-}
-
-function text(x: unknown, max: number) {
-  return typeof x === "string" && x.trim() ? x.trim().slice(0, max) : null;
-}
-
 /** Checks the set_colour_pie tool input, including what the schema can't express. */
 export function cleanVerdict(input: unknown): ColourPieVerdict | null {
-  if (!input || typeof input !== "object") return null;
-  const o = input as Record<string, unknown>;
-  const colours = Array.isArray(o.colours) ? o.colours : [];
-  const reasons = Array.isArray(o.reasons) ? o.reasons : [];
-  const summary = text(o.summary, 400);
-  const confidence = ["low", "medium", "high"].includes(o.confidence as string)
-    ? (o.confidence as ColourPieVerdict["confidence"])
-    : null;
-
-  if (colours.length < 1 || colours.length > 3 || !colours.every(isColour))
+  const value = validateColourPie(input);
+  const confidence = (input as { confidence?: unknown } | null)?.confidence;
+  if (!value || !["low", "medium", "high"].includes(confidence as string))
     return null;
-  if (new Set(colours).size !== colours.length) return null;
-  if (reasons.length !== colours.length || !summary || !confidence) return null;
-
-  const cleanReasons = reasons.map((r, i) => {
-    const rr = r as Record<string, unknown>;
-    const line = text(rr?.line, 400);
-    return rr?.colour === colours[i] && line
-      ? { colour: colours[i] as Colour, line }
-      : null;
-  });
-  if (cleanReasons.some((r) => !r)) return null;
-
-  return {
-    colours: colours as Colour[],
-    reasons: cleanReasons as ColourPieVerdict["reasons"],
-    summary,
-    confidence,
-  };
+  return { ...value, confidence: confidence as ColourPieVerdict["confidence"] };
 }
 
 /** Reads a saved colour_pie value for the dashboard. */
@@ -200,33 +169,12 @@ export function readColourPie(value: unknown): ColourPieVerdict | null {
   return cleanVerdict({ ...v, confidence: v.confidence ?? "medium" });
 }
 
+/** Tool input for set_colour_pie: the colour pie value plus a confidence. */
 export const SET_COLOUR_PIE_SCHEMA = {
-  type: "object",
+  ...colourPieSchema,
   properties: {
-    colours: {
-      type: "array",
-      description: "One to three distinct colours, strongest first.",
-      items: { type: "string", enum: COLOURS },
-    },
-    reasons: {
-      type: "array",
-      description: "One per colour, in the same order as colours.",
-      items: {
-        type: "object",
-        properties: {
-          colour: { type: "string", enum: COLOURS },
-          line: {
-            type: "string",
-            description: "One sentence giving the reason.",
-          },
-        },
-        required: ["colour", "line"],
-        additionalProperties: false,
-      },
-    },
-    summary: { type: "string", description: "One sentence." },
+    ...colourPieSchema.properties,
     confidence: { type: "string", enum: ["low", "medium", "high"] },
   },
-  required: ["colours", "reasons", "summary", "confidence"],
-  additionalProperties: false,
+  required: [...colourPieSchema.required, "confidence"],
 } as const;

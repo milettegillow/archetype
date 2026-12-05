@@ -1,8 +1,11 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { LLM_IMPORT_MAX } from "@/lib/llm-import";
 import { parseBigFiveInput, type BigFiveValue } from "@/lib/bigFive";
+import { readMessages } from "@/lib/chat";
 import { cleanExtraction } from "@/lib/extraction";
+import { isArguableSystem, validateSystemValue } from "@/lib/schemas";
 import { slugify, type OtherTestId } from "@/lib/tests";
 
 export type SaveResult =
@@ -162,4 +165,114 @@ export async function saveTestResult(input: unknown): Promise<SaveTestResult> {
 
   if (uploadId) await markConfirmed(supabase, uploadId as string);
   return { ok: true };
+}
+
+/**
+ * Accepts or declines a revision proposed in an "Argue your case" chat.
+ * Accepting saves the new result as verified. Either way the card is resolved.
+ */
+export async function resolveRevision(
+  input: unknown,
+): Promise<{ ok: boolean }> {
+  if (!input || typeof input !== "object") return { ok: false };
+  const { system, messageId, accept } = input as Record<string, unknown>;
+  if (
+    !isArguableSystem(system) ||
+    typeof messageId !== "string" ||
+    typeof accept !== "boolean"
+  ) {
+    return { ok: false };
+  }
+
+  const { supabase, user } = await getUserClient();
+  if (!user) return { ok: false };
+
+  const { data: chat } = await supabase
+    .from("chats")
+    .select("messages")
+    .eq("user_id", user.id)
+    .eq("scope", system)
+    .maybeSingle();
+  const messages = readMessages(chat?.messages);
+  const target = messages.find((m) => m.id === messageId);
+  if (!target?.revision || target.revision.status !== "pending")
+    return { ok: false };
+
+  if (accept) {
+    const value = validateSystemValue(system, target.revision.value);
+    if (!value) return { ok: false };
+
+    // Keep the colour pie's original answers alongside the new verdict.
+    let stored: Record<string, unknown> = value;
+    if (system === "colour_pie") {
+      const { data: existing } = await supabase
+        .from("system_results")
+        .select("value")
+        .eq("user_id", user.id)
+        .eq("system", "colour_pie")
+        .maybeSingle();
+      const answers = (existing?.value as { answers?: unknown } | null)
+        ?.answers;
+      if (answers) stored = { ...value, answers };
+    }
+
+    const { error } = await supabase.from("system_results").upsert(
+      {
+        user_id: user.id,
+        system,
+        value: stored,
+        source: "verified",
+        confidence: "high",
+        reasoning: target.revision.line,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id,system" },
+    );
+    if (error) {
+      console.error("resolveRevision: upsert failed", error);
+      return { ok: false };
+    }
+  }
+
+  const updated = messages.map((m) =>
+    m.id === messageId && m.revision
+      ? {
+          ...m,
+          revision: {
+            ...m.revision,
+            status: accept ? ("accepted" as const) : ("declined" as const),
+          },
+        }
+      : m,
+  );
+  const { error } = await supabase
+    .from("chats")
+    .update({ messages: updated, updated_at: new Date().toISOString() })
+    .eq("user_id", user.id)
+    .eq("scope", system);
+  return { ok: !error };
+}
+
+/** Saves the reply pasted from another AI assistant as a low-confidence import. */
+export async function saveLlmImport(input: unknown): Promise<{ ok: boolean }> {
+  const raw = typeof input === "string" ? input.trim() : "";
+  if (!raw || raw.length > LLM_IMPORT_MAX) return { ok: false };
+
+  const { supabase, user } = await getUserClient();
+  if (!user) return { ok: false };
+
+  const { error } = await supabase.from("system_results").upsert(
+    {
+      user_id: user.id,
+      system: "llm_import",
+      value: { text: raw },
+      source: "llm_import",
+      confidence: "low",
+      reasoning: null,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "user_id,system" },
+  );
+  if (error) console.error("llm_import upsert failed", error);
+  return { ok: !error };
 }

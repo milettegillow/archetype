@@ -49,7 +49,8 @@ export function readBigFive(input: unknown): BigFiveValue | null {
   const value = { scale: "percent" } as BigFiveValue;
   for (const { key } of BIG_FIVE_TRAITS) {
     const n = raw[key];
-    if (typeof n !== "number" || !Number.isFinite(n) || n < 0 || n > max) return null;
+    if (typeof n !== "number" || !Number.isFinite(n) || n < 0 || n > max)
+      return null;
     value[key] = Math.round((n / max) * 100);
   }
   return value;

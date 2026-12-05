@@ -1,5 +1,6 @@
 "use client";
 
+import { OUT_OF_STEAM } from "@/lib/display";
 import { useRef, useState, type DragEvent, type FormEvent } from "react";
 import { saveBigFive, saveTestResult } from "@/app/actions";
 import { BigFiveForm } from "@/components/BigFiveModal";
@@ -28,7 +29,7 @@ const ACCEPT =
 const MESSAGES = {
   reading: "Reading your result…",
   limit: "That's enough uploads for today. Try again tomorrow.",
-  steam: "Archetype is out of steam for this month. Try again soon.",
+  steam: OUT_OF_STEAM,
   failed: "That didn't work. Try another file.",
   saveFailed: "That didn't save. Try again.",
 } as const;

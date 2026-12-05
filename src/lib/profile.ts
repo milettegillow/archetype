@@ -1,25 +1,23 @@
-/* Options, in the order they are spread around each gauge ------------------ */
+import {
+  ALIGNMENTS,
+  ELEMENTS,
+  HOUSES,
+  MORALS,
+  ORDERS,
+  TEMPERAMENTS,
+} from "@/lib/profile-options";
+import {
+  alignmentSchema,
+  animalSchema,
+  creatureSchema,
+  dogSchema,
+  elementSchema,
+  houseSchema,
+  temperamentSchema,
+  withLine,
+} from "@/lib/schemas";
 
-export const HOUSES = [
-  "Gryffindor",
-  "Hufflepuff",
-  "Ravenclaw",
-  "Slytherin",
-] as const;
-export const ELEMENTS = ["water", "earth", "fire", "air"] as const;
-export const ORDERS = ["lawful", "neutral", "chaotic"] as const;
-export const MORALS = ["good", "neutral", "evil"] as const;
-export const TEMPERAMENTS = [
-  "sanguine",
-  "choleric",
-  "melancholic",
-  "phlegmatic",
-] as const;
-
-/** Lawful good to chaotic evil, reading each moral row from lawful to chaotic. */
-export const ALIGNMENTS = MORALS.flatMap((moral) =>
-  ORDERS.map((order) => ({ order, moral })),
-);
+export { ALIGNMENTS, ELEMENTS, HOUSES, MORALS, ORDERS, TEMPERAMENTS };
 
 export type House = (typeof HOUSES)[number];
 export type Element = (typeof ELEMENTS)[number];
@@ -230,66 +228,17 @@ export function readDerived(
 
 /* Tool schema ------------------------------------------------------------------ */
 
-const line = { type: "string", description: "One sentence giving the reason." };
-
-function rankedSchema(options: readonly string[]) {
-  return {
-    type: "object",
-    properties: {
-      primary: { type: "string", enum: options },
-      secondary: {
-        type: "string",
-        enum: options,
-        description: "Different from primary.",
-      },
-      line,
-    },
-    required: ["primary", "secondary", "line"],
-    additionalProperties: false,
-  };
-}
-
 /** Input schema for set_profile. Strict-compatible: array length is checked in code. */
 export const SET_PROFILE_SCHEMA = {
   type: "object",
   properties: {
-    house: rankedSchema(HOUSES),
-    element: rankedSchema(ELEMENTS),
-    alignment: {
-      type: "object",
-      properties: {
-        order: { type: "string", enum: ORDERS },
-        moral: { type: "string", enum: MORALS },
-        line,
-      },
-      required: ["order", "moral", "line"],
-      additionalProperties: false,
-    },
-    temperament: rankedSchema(TEMPERAMENTS),
-    animal: {
-      type: "object",
-      properties: { name: { type: "string" }, line },
-      required: ["name", "line"],
-      additionalProperties: false,
-    },
-    dog: {
-      type: "object",
-      properties: { breed: { type: "string" }, line },
-      required: ["breed", "line"],
-      additionalProperties: false,
-    },
-    creature: {
-      type: "object",
-      properties: {
-        name: {
-          type: "string",
-          description: "From any mythology, folklore or fairytale.",
-        },
-        line,
-      },
-      required: ["name", "line"],
-      additionalProperties: false,
-    },
+    house: withLine(houseSchema),
+    element: withLine(elementSchema),
+    alignment: withLine(alignmentSchema),
+    temperament: withLine(temperamentSchema),
+    animal: withLine(animalSchema),
+    dog: withLine(dogSchema),
+    creature: withLine(creatureSchema),
     traits: {
       type: "array",
       description: "Exactly 6 traits.",

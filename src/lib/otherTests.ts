@@ -54,7 +54,10 @@ export function collectOtherResults(rows: Row[]): OtherResults {
     } else if (row.system.startsWith("other:")) {
       const updatedAt = row.updated_at ?? "";
       if (!results.other || updatedAt > results.other.updatedAt) {
-        results.other = { name: otherTestName(row.system, row.value), updatedAt };
+        results.other = {
+          name: otherTestName(row.system, row.value),
+          updatedAt,
+        };
       }
     }
   }

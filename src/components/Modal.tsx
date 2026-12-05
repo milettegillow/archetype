@@ -36,12 +36,12 @@ export function Modal({ title, onClose, children }: ModalProps) {
     <dialog
       ref={ref}
       aria-labelledby="modal-title"
-      className="modal m-auto w-[min(92vw,520px)] overflow-visible bg-transparent p-0 text-ink"
+      className="modal m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto bg-transparent p-0 text-ink md:m-auto md:h-auto md:max-h-[calc(100dvh-2rem)] md:w-[min(92vw,520px)]"
       onClick={(e) => {
         if (e.target === e.currentTarget) ref.current?.close();
       }}
     >
-      <div className="panel p-6">
+      <div className="panel min-h-full rounded-none p-6 md:min-h-0 md:rounded-[14px]">
         <span aria-hidden className="rivet left-2" />
         <span aria-hidden className="rivet right-2" />
         <h2 id="modal-title" className="mb-4 text-[24px] text-ink">

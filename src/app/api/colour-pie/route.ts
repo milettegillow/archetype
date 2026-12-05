@@ -1,13 +1,13 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
 import { anthropic, isBillingError, MODEL } from "@/lib/anthropic";
-import { BIG_FIVE_TRAITS, readBigFive } from "@/lib/bigFive";
 import { COLOURS, PAIRS, STATEMENTS, type Colour } from "@/lib/colour-pie-bank";
 import {
   cleanVerdict,
   SET_COLOUR_PIE_SCHEMA,
   type ColourPieVerdict,
 } from "@/lib/colourPie";
+import { loadProfileContext } from "@/lib/profile-context";
 import { createClient } from "@/lib/supabase/server";
 import { checkUsage, logUsage } from "@/lib/usage";
 
@@ -30,12 +30,6 @@ const SET_COLOUR_PIE_TOOL: Anthropic.Beta.BetaTool = {
   strict: true,
 };
 
-const OTHER_TEST_SYSTEMS = new Set([
-  "mbti",
-  "enneagram",
-  "disc",
-  "anatomy_of_love",
-]);
 
 function fail(status: number, error: string) {
   return NextResponse.json({ error }, { status });
@@ -123,22 +117,8 @@ export async function POST(request: Request) {
   if (usage === "error") return fail(500, "failed");
   if (usage === "limit") return fail(429, "limit");
 
-  // Supporting evidence: Big Five and any other tests.
-  const { data: rows } = await supabase
-    .from("system_results")
-    .select("system, value")
-    .eq("user_id", user.id);
-  const bigFive = readBigFive(
-    rows?.find((r) => r.system === "big_five")?.value,
-  );
-  const otherTests = Object.fromEntries(
-    (rows ?? [])
-      .filter(
-        (r) =>
-          OTHER_TEST_SYSTEMS.has(r.system) || r.system.startsWith("other:"),
-      )
-      .map((r) => [r.system, r.value]),
-  );
+  // Everything else known about them, minus any earlier colour pie.
+  const context = await loadProfileContext(supabase, user.id, { exclude: ["colour_pie"] });
 
   const userMessage = [
     'Sight test. Each pair asked "Which matters more to you?":',
@@ -155,17 +135,8 @@ export async function POST(request: Request) {
         `- (${s.colour}) "${s.statement}": ${s.value}${s.note ? `\n  They added: """${s.note}"""` : ""}`,
     ),
     "",
-    "Big Five, as percentages:",
-    bigFive
-      ? JSON.stringify(
-          Object.fromEntries(
-            BIG_FIVE_TRAITS.map(({ key }) => [key, bigFive[key]]),
-          ),
-        )
-      : "Not given",
-    "",
-    "Other tests:",
-    Object.keys(otherTests).length ? JSON.stringify(otherTests) : "None",
+    "Everything else we know about them:",
+    context.text,
     "",
     "Call the set_colour_pie tool once with your reading.",
   ].join("\n");

@@ -1,14 +1,13 @@
-import type { CSSProperties } from "react";
-import { formatPercent } from "@/lib/bigFive";
-import { COLOUR_NAMES, COLOURS, type Colour } from "@/lib/colour-pie-bank";
+"use client";
 
-const SOCKET_COLOURS: Record<Colour, string> = {
-  white: "#f1e9c9",
-  blue: "#3d7fc4",
-  black: "#3a3340",
-  red: "#c4453d",
-  green: "#4c8a4f",
-};
+import { useState, type CSSProperties } from "react";
+import { formatPercent } from "@/lib/bigFive";
+import {
+  COLOUR_HEX,
+  COLOUR_NAMES,
+  COLOURS,
+  type Colour,
+} from "@/lib/colour-pie-bank";
 
 /** Rounds SVG coordinates so server and browser render identical markup. */
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -141,7 +140,7 @@ export function ColourDial({ displaySize = 170, lit = [] }: ColourDialProps) {
                 cx={s.x}
                 cy={s.y}
                 r={rank <= 0 ? 15 : 12}
-                fill={SOCKET_COLOURS[s.colour]}
+                fill={COLOUR_HEX[s.colour]}
                 stroke={s.colour === "black" ? BRONZE : "none"}
                 strokeWidth={s.colour === "black" ? 2 : 0}
                 style={
@@ -294,7 +293,7 @@ export function Gauge({
             ) : null}
           </>
         ) : (
-          <p className="text-ink-muted">Waiting</p>
+          <p className="text-ink">Waiting</p>
         )}
       </figcaption>
     </figure>
@@ -351,15 +350,34 @@ export function Bulb({
 
 /* Lever toggle --------------------------------------------------------------------- */
 
-export function LeverToggle({ labelId }: { labelId: string }) {
+export function LeverToggle({
+  labelId,
+  active,
+  onPull,
+}: {
+  labelId: string;
+  active: boolean;
+  onPull: () => void;
+}) {
+  const [pulled, setPulled] = useState(false);
+
+  function pull() {
+    if (!active || pulled) return;
+    setPulled(true);
+    const reduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    window.setTimeout(onPull, reduced ? 0 : 400);
+  }
+
   return (
     <button
       type="button"
-      role="switch"
-      aria-checked={false}
       aria-labelledby={labelId}
-      disabled
-      className="lever relative h-[38px] w-[88px] cursor-not-allowed rounded-full opacity-50"
+      disabled={!active}
+      onClick={pull}
+      data-active={active || undefined}
+      className="lever relative h-[38px] w-[88px] rounded-full"
       style={{
         background: WELL,
         border: `2px solid ${EDGE}`,
@@ -368,10 +386,10 @@ export function LeverToggle({ labelId }: { labelId: string }) {
     >
       <span
         aria-hidden
-        className="absolute left-[4px] top-1/2 h-[26px] w-[26px] -translate-y-1/2 rounded-full"
+        className="lever-knob absolute left-[4px] top-1/2 h-[26px] w-[26px] -translate-y-1/2 rounded-full"
+        data-pulled={pulled || undefined}
         style={{
           background: `radial-gradient(circle at 35% 30%, ${BRONZE}, ${EDGE} 75%)`,
-          boxShadow: "0 2px 4px rgb(0 0 0 / 0.6)",
         }}
       />
     </button>

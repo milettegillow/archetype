@@ -8,7 +8,9 @@ export type PendingInput =
   /** Reopen the upload modal for this test once they are signed in. */
   | { system: "open_upload"; test: TestId }
   /** Submit the finished colour pie flow once they are signed in. */
-  | { system: "colour_pie_submit" };
+  | { system: "colour_pie_submit" }
+  /** Reopen "Ask your AI" once they are signed in. */
+  | { system: "open_ask_ai" };
 
 export function readPending(): PendingInput | null {
   try {

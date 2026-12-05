@@ -10,5 +10,8 @@ export const anthropic = new Anthropic({
 
 /** Out of credit or another billing problem on the Anthropic account. */
 export function isBillingError(err: unknown) {
-  return err instanceof Anthropic.APIError && (err.status === 402 || err.type === "billing_error");
+  return (
+    err instanceof Anthropic.APIError &&
+    (err.status === 402 || err.type === "billing_error")
+  );
 }

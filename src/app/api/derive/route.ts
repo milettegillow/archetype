@@ -1,8 +1,10 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
 import { anthropic, isBillingError, MODEL } from "@/lib/anthropic";
-import { BIG_FIVE_TRAITS, readBigFive } from "@/lib/bigFive";
-import { cleanProfile, SET_PROFILE_SCHEMA, type Profile } from "@/lib/profile";
+import {
+  cleanProfile,
+  DERIVED_SYSTEM_IDS, SET_PROFILE_SCHEMA, type Profile } from "@/lib/profile";
+import { loadProfileContext } from "@/lib/profile-context";
 import { createClient } from "@/lib/supabase/server";
 import { checkUsage, logUsage } from "@/lib/usage";
 
@@ -24,12 +26,6 @@ const SET_PROFILE_TOOL: Anthropic.Beta.BetaTool = {
   strict: true,
 };
 
-const OTHER_TEST_SYSTEMS = new Set([
-  "mbti",
-  "enneagram",
-  "disc",
-  "anatomy_of_love",
-]);
 
 function fail(status: number, error: string) {
   return NextResponse.json({ error }, { status });
@@ -46,40 +42,16 @@ export async function POST() {
   if (usage === "error") return fail(500, "failed");
   if (usage === "limit") return fail(429, "limit");
 
-  // Inputs: Big Five, colour pie and any other tests.
-  const { data: rows, error: rowsError } = await supabase
-    .from("system_results")
-    .select("system, value")
-    .eq("user_id", user.id);
-  if (rowsError || !rows) return fail(500, "failed");
+  // Inputs: everything known about them, minus the results being derived.
+  const context = await loadProfileContext(supabase, user.id, {
+    exclude: [...DERIVED_SYSTEM_IDS, "traits"],
+  });
+  const hasBigFive = context.rows.some((r) => r.system === "big_five");
+  const hasColourPie = context.rows.some((r) => r.system === "colour_pie");
+  if (!hasBigFive || !hasColourPie) return fail(400, "missing_inputs");
 
-  const bigFive = readBigFive(rows.find((r) => r.system === "big_five")?.value);
-  const colourPie = rows.find((r) => r.system === "colour_pie")?.value;
-  if (!bigFive || !colourPie) return fail(400, "missing_inputs");
-
-  const otherTests = Object.fromEntries(
-    rows
-      .filter(
-        (r) =>
-          OTHER_TEST_SYSTEMS.has(r.system) || r.system.startsWith("other:"),
-      )
-      .map((r) => [r.system, r.value]),
-  );
-
-  const bigFiveScores = Object.fromEntries(
-    BIG_FIVE_TRAITS.map(({ key }) => [key, bigFive[key]]),
-  );
   const userMessage = [
-    "Big Five, as percentages:",
-    JSON.stringify(bigFiveScores, null, 2),
-    "",
-    "Colour pie:",
-    JSON.stringify(colourPie, null, 2),
-    "",
-    "Other tests:",
-    Object.keys(otherTests).length
-      ? JSON.stringify(otherTests, null, 2)
-      : "None",
+    context.text,
     "",
     "Call the set_profile tool once with your reading.",
   ].join("\n");

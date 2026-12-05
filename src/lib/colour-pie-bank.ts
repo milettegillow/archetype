@@ -14,6 +14,15 @@ export const COLOUR_NAMES: Record<Colour, string> = {
   green: "Green",
 };
 
+/** Socket colours on the dial, also used for small colour dots. */
+export const COLOUR_HEX: Record<Colour, string> = {
+  white: "#f1e9c9",
+  blue: "#3d7fc4",
+  black: "#3a3340",
+  red: "#c4453d",
+  green: "#4c8a4f",
+};
+
 export const PAIR_PROMPT = "Which matters more to you?";
 export const SCALE_LOW = "Disagree";
 export const SCALE_HIGH = "Agree";

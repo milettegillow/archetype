@@ -1,5 +1,6 @@
 "use client";
 
+import { OUT_OF_STEAM } from "@/lib/display";
 import { useEffect, useRef, useState } from "react";
 import {
   NOTE_LABEL,
@@ -25,7 +26,7 @@ import {
 
 const MESSAGES = {
   limit: "That's enough readings for today. Try again tomorrow.",
-  steam: "Archetype is out of steam for this month. Try again soon.",
+  steam: OUT_OF_STEAM,
   failed: "That didn't work. Try again.",
 } as const;
 
@@ -233,14 +234,24 @@ export function ColourPieFlow({
       aria-label="Colour pie"
       className="colour-flow m-0 h-dvh max-h-none w-screen max-w-none bg-room/95 p-0 text-ink"
     >
-      <div className="relative flex min-h-full items-center justify-center p-6">
-        <button
-          type="button"
-          className="btn absolute top-6 right-6"
-          onClick={() => ref.current?.close()}
-        >
-          Close
-        </button>
+      <div className="relative flex min-h-full items-center justify-center px-4 pt-24 pb-6 sm:p-6">
+        <div className="absolute top-6 right-6 flex items-center gap-4">
+          <a
+            className="link-btn"
+            href="https://homosabiens.substack.com/p/the-mtg-color-wheel"
+            target="_blank"
+            rel="noopener"
+          >
+            Read the theory
+          </a>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => ref.current?.close()}
+          >
+            Close
+          </button>
+        </div>
 
         <section className="panel w-full max-w-[640px] p-7">
           <span aria-hidden className="rivet left-2" />

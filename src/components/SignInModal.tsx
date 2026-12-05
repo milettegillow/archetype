@@ -50,9 +50,15 @@ export function SignInModal({ onClose }: { onClose: () => void }) {
               onChange={(e) => setEmail(e.target.value)}
             />
           </div>
-          {failed ? <p role="alert">That didn&apos;t send. Try again.</p> : null}
+          {failed ? (
+            <p role="alert">That didn&apos;t send. Try again.</p>
+          ) : null}
           <div className="flex gap-3">
-            <button type="submit" className="btn" disabled={status === "sending"}>
+            <button
+              type="submit"
+              className="btn"
+              disabled={status === "sending"}
+            >
               Send link
             </button>
             <button type="button" className="btn" onClick={onClose}>

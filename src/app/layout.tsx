@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Fraunces, IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
 
@@ -16,7 +16,11 @@ const plexSans = IBM_Plex_Sans({
 
 export const metadata: Metadata = {
   title: "Archetype",
-  description: "The engine room inside your head.",
+  description: "Find out who you are inside your own head.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#140f0b",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
