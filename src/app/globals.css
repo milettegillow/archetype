@@ -1,0 +1,131 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-room: #140f0b;
+  --color-ink: #ecdcc4;
+  --color-ink-muted: #a89076;
+  --color-bronze: #e0ac68;
+  --color-bronze-edge: #8f6435;
+  --color-bronze-deep: #5c4024;
+  --color-rivet: #c08c52;
+  --color-panel: #211810;
+  --color-panel-ring: #1a120c;
+  --color-well: #120d09;
+
+  --font-sans: var(--font-plex-sans), system-ui, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, serif;
+}
+
+html {
+  background: #140f0b;
+}
+
+body {
+  background: #140f0b;
+  color: #ecdcc4;
+  font-family: var(--font-plex-sans), system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-weight: 500;
+  line-height: 1.15;
+}
+
+/* Panels ----------------------------------------------------------------- */
+
+.panel {
+  --panel-shadow:
+    inset 0 0 0 4px #1a120c, inset 0 0 0 5px #5c4024,
+    0 12px 28px rgb(0 0 0 / 0.45), 0 2px 6px rgb(0 0 0 / 0.4);
+  position: relative;
+  background: #211810;
+  border: 2px solid #8f6435;
+  border-radius: 14px;
+  box-shadow: var(--panel-shadow);
+}
+
+.panel-inactive {
+  opacity: 0.45;
+  filter: saturate(0.35);
+}
+
+.panel-active {
+  animation: panel-glow 2.5s ease-in-out infinite;
+}
+
+@keyframes panel-glow {
+  0%,
+  100% {
+    box-shadow:
+      var(--panel-shadow),
+      0 0 0 0 rgb(224 172 104 / 0);
+  }
+  50% {
+    box-shadow:
+      var(--panel-shadow),
+      0 0 26px 2px rgb(224 172 104 / 0.32);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-active {
+    animation: none;
+    box-shadow:
+      var(--panel-shadow),
+      0 0 18px 1px rgb(224 172 104 / 0.22);
+  }
+}
+
+.rivet {
+  position: absolute;
+  top: 12px;
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: #c08c52;
+  box-shadow:
+    inset -1px -1px 1px rgb(0 0 0 / 0.45),
+    inset 1px 1px 1px rgb(255 230 190 / 0.35);
+}
+
+/* Wells and controls ------------------------------------------------------ */
+
+.well {
+  background: #120d09;
+  border: 2px solid #8f6435;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.5rem 1.1rem;
+  border-radius: 10px;
+  border: 2px solid #8f6435;
+  background: linear-gradient(#33251a, #261b12);
+  color: #ecdcc4;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-color 150ms,
+    background 150ms;
+}
+
+.btn:hover {
+  border-color: #e0ac68;
+  background: linear-gradient(#3d2c1e, #2c2016);
+}
+
+.btn:focus-visible,
+.lever:focus-visible {
+  outline: 3px solid #e0ac68;
+  outline-offset: 3px;
+}
