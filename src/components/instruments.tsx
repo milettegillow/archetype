@@ -1,4 +1,14 @@
+import type { CSSProperties } from "react";
 import { formatPercent } from "@/lib/bigFive";
+import { COLOUR_NAMES, COLOURS, type Colour } from "@/lib/colour-pie-bank";
+
+const SOCKET_COLOURS: Record<Colour, string> = {
+  white: "#f1e9c9",
+  blue: "#3d7fc4",
+  black: "#3a3340",
+  red: "#c4453d",
+  green: "#4c8a4f",
+};
 
 /** Rounds SVG coordinates so server and browser render identical markup. */
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -45,13 +55,21 @@ export function Tube({ label, value = null }: TubeProps) {
 
 /* Colour pie dial ------------------------------------------------------------ */
 
-export function ColourDial({ displaySize = 170 }: { displaySize?: number }) {
+type ColourDialProps = {
+  displaySize?: number;
+  /** Chosen colours, strongest first. Each lights its own socket. */
+  lit?: Colour[];
+};
+
+/** Sockets run clockwise from the top in pie order: white, blue, black, red, green. */
+export function ColourDial({ displaySize = 170, lit = [] }: ColourDialProps) {
   const size = 260;
   const c = size / 2;
   const socketRadius = 86;
   const sockets = Array.from({ length: 5 }, (_, i) => {
     const angle = (-90 + i * 72) * (Math.PI / 180);
     return {
+      colour: COLOURS[i],
       x: r2(c + socketRadius * Math.cos(angle)),
       y: r2(c + socketRadius * Math.sin(angle)),
     };
@@ -64,7 +82,11 @@ export function ColourDial({ displaySize = 170 }: { displaySize?: number }) {
       width={displaySize}
       height={displaySize}
       role="img"
-      aria-label="Colour pie dial, no colours set"
+      aria-label={
+        lit.length
+          ? `Colour pie dial: ${lit.map((c) => COLOUR_NAMES[c]).join(", ")}`
+          : "Colour pie dial, no colours set"
+      }
       className="max-w-full"
     >
       <defs>
@@ -110,6 +132,27 @@ export function ColourDial({ displaySize = 170 }: { displaySize?: number }) {
             strokeWidth={2}
           />
           <circle cx={s.x} cy={s.y} r={15} fill={WELL} />
+          {(() => {
+            const rank = lit.indexOf(s.colour);
+            return (
+              <circle
+                className="dial-light"
+                data-lit={rank >= 0 ? "true" : undefined}
+                cx={s.x}
+                cy={s.y}
+                r={rank <= 0 ? 15 : 12}
+                fill={SOCKET_COLOURS[s.colour]}
+                stroke={s.colour === "black" ? BRONZE : "none"}
+                strokeWidth={s.colour === "black" ? 2 : 0}
+                style={
+                  {
+                    "--light-opacity": rank <= 0 ? 1 : 0.75,
+                    transitionDelay: `${Math.max(rank, 0) * 400}ms`,
+                  } as CSSProperties
+                }
+              />
+            );
+          })()}
           <circle
             cx={s.x - 4}
             cy={s.y - 5}

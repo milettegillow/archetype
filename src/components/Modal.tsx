@@ -19,8 +19,12 @@ export function Modal({ title, onClose, children }: ModalProps) {
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    dialog.showModal();
-    const handleClose = () => onCloseRef.current();
+    if (!dialog.open) dialog.showModal();
+    // A close event can arrive late, after the dialog has been reopened
+    // (React runs effects twice in development); ignore it then.
+    const handleClose = () => {
+      if (!dialog.open) onCloseRef.current();
+    };
     dialog.addEventListener("close", handleClose);
     return () => {
       dialog.removeEventListener("close", handleClose);

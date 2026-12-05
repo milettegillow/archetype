@@ -1,13 +1,13 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
-import { anthropic, HAIKU } from "@/lib/anthropic";
+import { anthropic, HAIKU, isBillingError } from "@/lib/anthropic";
 import {
   cleanExtraction,
   REPORT_RESULT_SCHEMA,
   type Extracted,
 } from "@/lib/extraction";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { checkUsage, logUsage } from "@/lib/usage";
 
 export const maxDuration = 60;
 
@@ -42,13 +42,6 @@ function fail(status: number, error: string) {
   return NextResponse.json({ error }, { status });
 }
 
-function isBillingError(err: unknown) {
-  return (
-    err instanceof Anthropic.APIError &&
-    (err.status === 402 || err.type === "billing_error")
-  );
-}
-
 export async function POST(request: Request) {
   const supabase = await createClient();
   const {
@@ -75,17 +68,9 @@ export async function POST(request: Request) {
   const path: string = upload.storage_path;
   if (!path.startsWith(`${user.id}/`)) return fail(404, "failed");
 
-  // Usage cap, counted with the service role so users can't clear it.
-  const admin = createAdminClient();
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const { count, error: countError } = await admin
-    .from("usage_events")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", user.id)
-    .eq("kind", "extract")
-    .gte("created_at", since);
-  if (countError) return fail(500, "failed");
-  if ((count ?? 0) >= DAILY_LIMIT) return fail(429, "limit");
+  const usage = await checkUsage(user.id, "extract", DAILY_LIMIT);
+  if (usage === "error") return fail(500, "failed");
+  if (usage === "limit") return fail(429, "limit");
 
   let extracted: Extracted | null = null;
   try {
@@ -135,9 +120,7 @@ export async function POST(request: Request) {
       return fail(502, "failed");
     }
 
-    await admin
-      .from("usage_events")
-      .insert({ user_id: user.id, kind: "extract" });
+    await logUsage(user.id, "extract");
 
     if (response.stop_reason === "refusal") return fail(422, "failed");
     const toolUse = response.content.find(

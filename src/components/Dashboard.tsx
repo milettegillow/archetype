@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { saveBigFive } from "@/app/actions";
 import { BigFiveModal } from "@/components/BigFiveModal";
+import { ColourPieFlow } from "@/components/ColourPieFlow";
 import { Panel } from "@/components/Panel";
 import { SignInModal } from "@/components/SignInModal";
 import { UploadModal } from "@/components/UploadModal";
@@ -34,6 +35,12 @@ import {
   readDerived,
   type Derived,
 } from "@/lib/profile";
+import { COLOUR_NAMES } from "@/lib/colour-pie-bank";
+import {
+  clearProgress,
+  readColourPie,
+  type ColourPieVerdict,
+} from "@/lib/colourPie";
 import { createClient } from "@/lib/supabase/client";
 import { DERIVED_SYSTEMS } from "@/lib/systems";
 import type { TestId } from "@/lib/tests";
@@ -109,6 +116,8 @@ export function Dashboard() {
   const [deriveError, setDeriveError] = useState<
     keyof typeof DERIVE_MESSAGES | null
   >(null);
+  const [colourPie, setColourPie] = useState<ColourPieVerdict | null>(null);
+  const [flow, setFlow] = useState<"closed" | "open" | "autoSubmit">("closed");
   const handledUserId = useRef<string | null>(null);
 
   const refreshResults = useCallback(async (userId: string) => {
@@ -132,6 +141,7 @@ export function Dashboard() {
     const value = bigFiveRow ? readBigFive(bigFiveRow.value) : null;
     if (value) setBigFive(value);
 
+    setColourPie(colourPieRow ? readColourPie(colourPieRow.value) : null);
     setInputTimes({
       bigFive: bigFiveRow?.updated_at ?? null,
       colourPie: colourPieRow?.updated_at ?? null,
@@ -147,7 +157,10 @@ export function Dashboard() {
 
       // Pick up whatever they were doing before signing in.
       const pending = readPending();
-      if (pending?.system === "open_upload") {
+      if (pending?.system === "colour_pie_submit") {
+        clearPending();
+        setFlow("autoSubmit");
+      } else if (pending?.system === "open_upload") {
         clearPending();
         setUploadTest(pending.test);
         setModal("upload");
@@ -189,6 +202,7 @@ export function Dashboard() {
           setDerivedAt(null);
           setInputTimes(NO_INPUTS);
           setDeriveError(null);
+          setColourPie(null);
         } else if (session?.user && event === "SIGNED_IN") {
           setAccount({
             id: session.user.id,
@@ -254,6 +268,20 @@ export function Dashboard() {
     } finally {
       setDeriving(false);
     }
+  }
+
+  async function redoColourPie() {
+    clearProgress();
+    setColourPie(null);
+    if (account) {
+      await createClient()
+        .from("system_results")
+        .delete()
+        .eq("user_id", account.id)
+        .eq("system", "colour_pie");
+      await refreshResults(account.id);
+    }
+    setFlow("open");
   }
 
   function openUpload(test: TestId) {
@@ -419,12 +447,40 @@ export function Dashboard() {
           </div>
         </Panel>
 
-        <Panel title="Colour pie" active>
+        <Panel title="Colour pie" active settled={Boolean(colourPie)}>
           <div className="flex flex-col items-center gap-3">
-            <ColourDial displaySize={170} />
-            <button type="button" className="btn">
-              Start
-            </button>
+            <ColourDial displaySize={170} lit={colourPie?.colours ?? []} />
+            {colourPie ? (
+              <div className="flex flex-col items-center gap-2 text-center">
+                <h3 className="text-[22px] text-bronze">
+                  {colourPie.colours
+                    .map((c, i) =>
+                      i === 0 ? COLOUR_NAMES[c] : COLOUR_NAMES[c].toLowerCase(),
+                    )
+                    .join(", ")}
+                </h3>
+                {colourPie.reasons.map((r) => (
+                  <p key={r.colour} className="text-ink">
+                    {r.line}
+                  </p>
+                ))}
+                <button
+                  type="button"
+                  className="btn mt-1"
+                  onClick={redoColourPie}
+                >
+                  Redo
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setFlow("open")}
+              >
+                Start
+              </button>
+            )}
           </div>
         </Panel>
 
@@ -518,6 +574,21 @@ export function Dashboard() {
           userId={account.id}
           onSaved={() => void refreshResults(account.id)}
           onClose={() => setModal("none")}
+        />
+      ) : null}
+      {flow !== "closed" ? (
+        <ColourPieFlow
+          signedIn={Boolean(account)}
+          autoSubmit={flow === "autoSubmit"}
+          onNeedSignIn={() => {
+            writePending({ system: "colour_pie_submit" });
+            setModal("signIn");
+          }}
+          onDone={() => {
+            setFlow("closed");
+            if (account) void refreshResults(account.id);
+          }}
+          onClose={() => setFlow("closed")}
         />
       ) : null}
       {modal === "signIn" ? (

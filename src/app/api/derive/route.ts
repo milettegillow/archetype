@@ -1,10 +1,10 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
-import { anthropic, MODEL } from "@/lib/anthropic";
+import { anthropic, isBillingError, MODEL } from "@/lib/anthropic";
 import { BIG_FIVE_TRAITS, readBigFive } from "@/lib/bigFive";
 import { cleanProfile, SET_PROFILE_SCHEMA, type Profile } from "@/lib/profile";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { checkUsage, logUsage } from "@/lib/usage";
 
 export const maxDuration = 120;
 
@@ -35,13 +35,6 @@ function fail(status: number, error: string) {
   return NextResponse.json({ error }, { status });
 }
 
-function isBillingError(err: unknown) {
-  return (
-    err instanceof Anthropic.APIError &&
-    (err.status === 402 || err.type === "billing_error")
-  );
-}
-
 export async function POST() {
   const supabase = await createClient();
   const {
@@ -49,16 +42,9 @@ export async function POST() {
   } = await supabase.auth.getUser();
   if (!user) return fail(401, "signed_out");
 
-  const admin = createAdminClient();
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const { count, error: countError } = await admin
-    .from("usage_events")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", user.id)
-    .eq("kind", "derive")
-    .gte("created_at", since);
-  if (countError) return fail(500, "failed");
-  if ((count ?? 0) >= DAILY_LIMIT) return fail(429, "limit");
+  const usage = await checkUsage(user.id, "derive", DAILY_LIMIT);
+  if (usage === "error") return fail(500, "failed");
+  if (usage === "limit") return fail(429, "limit");
 
   // Inputs: Big Five, colour pie and any other tests.
   const { data: rows, error: rowsError } = await supabase
@@ -122,9 +108,7 @@ export async function POST() {
     }
 
     if (!logged) {
-      await admin
-        .from("usage_events")
-        .insert({ user_id: user.id, kind: "derive" });
+      await logUsage(user.id, "derive");
       logged = true;
     }
 

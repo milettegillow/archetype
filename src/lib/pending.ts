@@ -6,7 +6,9 @@ const KEY = "archetype:pending";
 export type PendingInput =
   | { system: "big_five"; value: BigFiveValue }
   /** Reopen the upload modal for this test once they are signed in. */
-  | { system: "open_upload"; test: TestId };
+  | { system: "open_upload"; test: TestId }
+  /** Submit the finished colour pie flow once they are signed in. */
+  | { system: "colour_pie_submit" };
 
 export function readPending(): PendingInput | null {
   try {
