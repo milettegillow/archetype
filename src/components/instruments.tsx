@@ -8,16 +8,16 @@ const WELL = "#120d09";
 
 export function Tube({ label }: { label: string }) {
   return (
-    <figure className="flex flex-col items-center gap-3">
-      <span className="font-display text-[26px] font-medium leading-none text-bronze">
+    <figure className="flex flex-col items-center gap-2">
+      <span className="font-display text-[16px] font-medium leading-none text-bronze">
         –
       </span>
       <div
         aria-hidden
-        className="well relative h-[220px] w-[44px] overflow-hidden rounded-full"
-        style={{ boxShadow: "inset 0 0 12px rgb(0 0 0 / 0.8)" }}
+        className="well relative h-[120px] w-[28px] overflow-hidden rounded-full"
+        style={{ boxShadow: "inset 0 0 8px rgb(0 0 0 / 0.8)" }}
       >
-        <span className="absolute left-[7px] top-4 h-[180px] w-[5px] rounded-full bg-white/[0.06]" />
+        <span className="absolute left-[5px] top-3 h-[96px] w-[3px] rounded-full bg-white/[0.06]" />
       </div>
       <figcaption className="text-ink">{label}</figcaption>
     </figure>
@@ -26,7 +26,7 @@ export function Tube({ label }: { label: string }) {
 
 /* Colour pie dial ------------------------------------------------------------ */
 
-export function ColourDial() {
+export function ColourDial({ displaySize = 170 }: { displaySize?: number }) {
   const size = 260;
   const c = size / 2;
   const socketRadius = 86;
@@ -39,8 +39,8 @@ export function ColourDial() {
   return (
     <svg
       viewBox={`0 0 ${size} ${size}`}
-      width={size}
-      height={size}
+      width={displaySize}
+      height={displaySize}
       role="img"
       aria-label="Colour pie dial, no colours set"
       className="max-w-full"
@@ -97,11 +97,11 @@ export function Gauge({ name }: { name: string }) {
   const rad = (rest * Math.PI) / 180;
 
   return (
-    <figure className="flex flex-col items-center gap-3 text-center">
+    <figure className="flex flex-col items-center gap-2 text-center">
       <svg
         viewBox={`0 0 ${size} ${size}`}
-        width={size}
-        height={size}
+        width={80}
+        height={80}
         role="img"
         aria-label={`${name} gauge, at rest`}
       >
@@ -136,7 +136,7 @@ export function Gauge({ name }: { name: string }) {
         <circle cx={c} cy={c} r={8} fill={RIVET} />
       </svg>
       <figcaption>
-        <h3 className="text-[22px] text-ink">{name}</h3>
+        <h3 className="text-[18px] text-ink">{name}</h3>
         <p className="text-ink-muted">Waiting</p>
       </figcaption>
     </figure>
@@ -147,14 +147,14 @@ export function Gauge({ name }: { name: string }) {
 
 export function Porthole({ label }: { label: string }) {
   return (
-    <figure className="flex flex-col items-center gap-3">
+    <figure className="flex flex-col items-center gap-2">
       <div
         aria-hidden
-        className="h-[112px] w-[112px] rounded-full"
+        className="h-16 w-16 rounded-full"
         style={{
-          border: `6px solid ${EDGE}`,
+          border: `4px solid ${EDGE}`,
           background: `radial-gradient(circle at 35% 30%, #1d1610, ${WELL} 70%)`,
-          boxShadow: "inset 0 0 16px rgb(0 0 0 / 0.9), 0 0 0 2px #1a120c",
+          boxShadow: "inset 0 0 10px rgb(0 0 0 / 0.9), 0 0 0 2px #1a120c",
         }}
       />
       <figcaption className="text-ink">{label}</figcaption>
@@ -168,11 +168,11 @@ export function Bulb() {
   return (
     <div
       aria-hidden
-      className="h-16 w-16 rounded-full"
+      className="h-9 w-9 shrink-0 rounded-full"
       style={{
         border: `2px solid ${EDGE}`,
         background: `radial-gradient(circle at 38% 32%, #2a2017, ${WELL} 72%)`,
-        boxShadow: "inset 0 0 10px rgb(0 0 0 / 0.85)",
+        boxShadow: "inset 0 0 6px rgb(0 0 0 / 0.85)",
       }}
     />
   );
@@ -188,16 +188,16 @@ export function LeverToggle({ labelId }: { labelId: string }) {
       aria-checked={false}
       aria-labelledby={labelId}
       disabled
-      className="lever relative h-[52px] w-[120px] cursor-not-allowed rounded-full opacity-50"
+      className="lever relative h-[38px] w-[88px] cursor-not-allowed rounded-full opacity-50"
       style={{
         background: WELL,
         border: `2px solid ${EDGE}`,
-        boxShadow: "inset 0 0 0 3px #1a120c, inset 0 2px 8px rgb(0 0 0 / 0.8)",
+        boxShadow: "inset 0 0 0 2px #1a120c, inset 0 2px 6px rgb(0 0 0 / 0.8)",
       }}
     >
       <span
         aria-hidden
-        className="absolute left-[6px] top-1/2 h-[36px] w-[36px] -translate-y-1/2 rounded-full"
+        className="absolute left-[4px] top-1/2 h-[26px] w-[26px] -translate-y-1/2 rounded-full"
         style={{
           background: `radial-gradient(circle at 35% 30%, ${BRONZE}, ${EDGE} 75%)`,
           boxShadow: "0 2px 4px rgb(0 0 0 / 0.6)",
