@@ -1,3 +1,5 @@
+import { formatScore } from "@/lib/bigFive";
+
 const BRONZE = "#e0ac68";
 const EDGE = "#8f6435";
 const DEEP = "#5c4024";
@@ -6,17 +8,31 @@ const WELL = "#120d09";
 
 /* Big Five tube ------------------------------------------------------------- */
 
-export function Tube({ label }: { label: string }) {
+type TubeProps = {
+  label: string;
+  value?: number | null;
+  max?: number;
+};
+
+export function Tube({ label, value = null, max = 100 }: TubeProps) {
+  const fraction = value === null ? 0 : Math.min(Math.max(value / max, 0), 1);
   return (
     <figure className="flex flex-col items-center gap-2">
       <span className="font-display text-[16px] font-medium leading-none text-bronze">
-        –
+        {value === null ? "–" : formatScore(value)}
       </span>
       <div
         aria-hidden
         className="well relative h-[120px] w-[28px] overflow-hidden rounded-full"
         style={{ boxShadow: "inset 0 0 8px rgb(0 0 0 / 0.8)" }}
       >
+        {value !== null ? (
+          <span
+            key={`${value}/${max}`}
+            className="tube-fill absolute inset-x-0 bottom-0"
+            style={{ height: `${fraction * 100}%`, background: RIVET }}
+          />
+        ) : null}
         <span className="absolute left-[5px] top-3 h-[96px] w-[3px] rounded-full bg-white/[0.06]" />
       </div>
       <figcaption className="text-ink">{label}</figcaption>
