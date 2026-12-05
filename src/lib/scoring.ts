@@ -4,7 +4,10 @@
  */
 import type { Colour } from "./colour-pie-bank";
 
-export type RankedPair<T extends string = string> = { primary: T; secondary: T };
+export type RankedPair<T extends string = string> = {
+  primary: T;
+  secondary: T;
+};
 
 function sameSet(a: readonly string[], b: readonly string[]) {
   return a.length === b.length && a.every((x) => b.includes(x));
@@ -20,7 +23,10 @@ function containsAll(outer: readonly string[], inner: readonly string[]) {
  * - |U| = 2: 1 if C is exactly U; 0.5 if C is U plus one more colour; else 0
  * - |U| = 1: 1 if C is exactly U; 0.5 if C is U plus one other colour; else 0
  */
-export function colourScore(user: readonly Colour[], character: readonly Colour[]): number {
+export function colourScore(
+  user: readonly Colour[],
+  character: readonly Colour[],
+): number {
   const u = [...new Set(user)];
   const c = [...new Set(character)];
   if (u.length === 3) {
@@ -37,7 +43,10 @@ export function colourScore(user: readonly Colour[], character: readonly Colour[
 }
 
 /** Element or house: 1 if the character's primary is the user's primary, 0.5 if it's their secondary. */
-export function rankedScore(user: RankedPair, characterPrimary: string): number {
+export function rankedScore(
+  user: RankedPair,
+  characterPrimary: string,
+): number {
   if (characterPrimary === user.primary) return 1;
   if (characterPrimary === user.secondary) return 0.5;
   return 0;
@@ -55,7 +64,10 @@ export type CharacterSystems = {
   house: RankedPair;
 };
 
-export function systemsScore(user: UserSystems, character: CharacterSystems): number {
+export function systemsScore(
+  user: UserSystems,
+  character: CharacterSystems,
+): number {
   return (
     colourScore(user.colours, character.colours) +
     rankedScore(user.element, character.element.primary) +

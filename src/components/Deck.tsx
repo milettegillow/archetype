@@ -168,7 +168,11 @@ export function Deck({ deck }: { deck: DeckData }) {
           <Slide label="Colour pie">
             <Heading>Colour pie</Heading>
             <div className="deck-split">
-              <ColourDial displaySize={280} lit={deck.colourPie.colours} />
+              <ColourDial
+                displaySize={280}
+                lit={deck.colourPie.colours}
+                strengths={deck.colourPie.strengths}
+              />
               <div className="flex flex-col gap-4">
                 <p className="deck-result">{deck.colourPie.label}</p>
                 {deck.colourPie.reasons.map((r) => (

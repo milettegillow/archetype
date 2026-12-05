@@ -1,11 +1,16 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
 import { anthropic, isBillingError, MODEL } from "@/lib/anthropic";
-import { COLOURS, PAIRS, STATEMENTS, type Colour } from "@/lib/colour-pie-bank";
+import { COLOURS, SLIDERS, STATEMENTS } from "@/lib/colour-pie-bank";
 import {
-  cleanVerdict,
+  chooseColours,
+  clampAdjusted,
+  rawStrengths,
+} from "@/lib/colour-pie-score";
+import {
+  cleanToolVerdict,
   SET_COLOUR_PIE_SCHEMA,
-  type ColourPieVerdict,
+  type ToolVerdict,
 } from "@/lib/colourPie";
 import { loadProfileContext } from "@/lib/profile-context";
 import { createClient } from "@/lib/supabase/server";
@@ -17,12 +22,12 @@ const DAILY_LIMIT = 3;
 const MAX_ATTEMPTS = 2;
 const MAX_NOTE = 1000;
 
-const SYSTEM_PROMPT = `You are Archetype's colour pie reader. You place people in the Magic: The Gathering colour pie by their values and how they see the world, never by surface traits. Give one or two colours, or three only if the evidence clearly supports a third. Order them by strength. Weigh the free text heavily, because it's the user's own words. Use the Big Five as supporting evidence where it's present (for example, high openness leans blue or red; high conscientiousness leans white or blue; low agreeableness leans black or red), but answers about values take priority. Write in British English, direct, warm and a bit wry. One line per colour, which can speak to the user as "you". No em dashes, no "certainly", no hedging. This is a fun, non-clinical tool.`;
+const SYSTEM_PROMPT = `You are Archetype's colour pie reader. You read people's values through the Magic: The Gathering colour pie. White seeks peace through order and fairness. Blue seeks perfection through knowledge. Black seeks power through opportunity and self-reliance. Red seeks freedom through action, passion and authenticity, which isn't the same as impulsiveness: a red person can be very deliberate about living on their own terms. Green seeks harmony through acceptance and belonging. Start from the raw strengths and adjust them by up to 20 points each where the free text, the overall pattern or the Big Five gives good reason, and say so in that colour's line. The free text is the user's own words and counts for a lot. British English, direct, warm and a bit wry. Each line can speak to the user as "you". No em dashes, no "certainly", no hedging. Never mention or infer health. This is a fun, non-clinical tool.`;
 
 const SET_COLOUR_PIE_TOOL: Anthropic.Beta.BetaTool = {
   name: "set_colour_pie",
   description:
-    "Record this person's colours, strongest first, with one reason line per colour.",
+    "Record this person's final strength for each colour, one line per colour, a summary and your confidence.",
   input_schema:
     SET_COLOUR_PIE_SCHEMA as unknown as Anthropic.Beta.BetaTool.InputSchema,
   // Sonnet 5.5 rejects a forced tool_choice, so the call is requested with
@@ -30,71 +35,74 @@ const SET_COLOUR_PIE_TOOL: Anthropic.Beta.BetaTool = {
   strict: true,
 };
 
+const SLIDER_WORDS: Record<number, string> = {
+  [-2]: "strongly the first",
+  [-1]: "leaning to the first",
+  0: "both equally",
+  1: "leaning to the second",
+  2: "strongly the second",
+};
 
 function fail(status: number, error: string) {
   return NextResponse.json({ error }, { status });
 }
 
-function isColour(x: unknown): x is Colour {
-  return typeof x === "string" && (COLOURS as readonly string[]).includes(x);
+function isStep(x: unknown): x is number {
+  return typeof x === "number" && Number.isInteger(x) && x >= -2 && x <= 2;
 }
 
 /** Checks the submitted answers against the question bank and expands them. */
 function readAnswers(body: unknown) {
   if (!body || typeof body !== "object") return null;
-  const { pairs, statements } = body as Record<string, unknown>;
-  if (!Array.isArray(pairs) || pairs.length !== PAIRS.length) return null;
-  if (
-    !Array.isArray(statements) ||
-    statements.length < 1 ||
-    statements.length > STATEMENTS.length
-  ) {
+  const { sliders, statements } = body as Record<string, unknown>;
+  if (!Array.isArray(sliders) || sliders.length !== SLIDERS.length) return null;
+  if (!Array.isArray(statements) || statements.length !== STATEMENTS.length)
     return null;
-  }
 
-  const seenPairs = new Set<string>();
-  const pairAnswers = [];
-  for (const p of pairs) {
-    const pair = PAIRS.find((x) => x.id === (p as { id?: unknown })?.id);
-    const picked = (p as { picked?: unknown })?.picked;
-    if (!pair || seenPairs.has(pair.id) || !isColour(picked)) return null;
-    if (!pair.options.some((o) => o.colour === picked)) return null;
-    seenPairs.add(pair.id);
-    pairAnswers.push({ id: pair.id, options: pair.options, picked });
+  const seenSliders = new Set<string>();
+  const sliderAnswers = [];
+  for (const raw of sliders) {
+    const r = raw as { id?: unknown; value?: unknown };
+    const question = SLIDERS.find((q) => q.id === r?.id);
+    if (!question || seenSliders.has(question.id) || !isStep(r.value))
+      return null;
+    seenSliders.add(question.id);
+    sliderAnswers.push({
+      id: question.id,
+      kind: question.kind,
+      a: question.a,
+      b: question.b,
+      value: r.value,
+    });
   }
 
   const seenStatements = new Set<string>();
   const statementAnswers = [];
-  for (const s of statements) {
-    const raw = s as { id?: unknown; value?: unknown; text?: unknown };
-    const statement = STATEMENTS.find((x) => x.id === raw?.id);
-    const value = raw?.value;
-    if (!statement || seenStatements.has(statement.id)) return null;
-    if (
-      typeof value !== "number" ||
-      !Number.isInteger(value) ||
-      value < -2 ||
-      value > 2
-    )
+  for (const raw of statements) {
+    const r = raw as { id?: unknown; value?: unknown; text?: unknown };
+    const statement = STATEMENTS.find((x) => x.id === r?.id);
+    if (!statement || seenStatements.has(statement.id) || !isStep(r.value))
       return null;
     seenStatements.add(statement.id);
     statementAnswers.push({
       id: statement.id,
       colour: statement.colour,
       statement: statement.text,
-      value,
-      note:
-        typeof raw.text === "string" ? raw.text.trim().slice(0, MAX_NOTE) : "",
+      value: r.value,
+      note: typeof r.text === "string" ? r.text.trim().slice(0, MAX_NOTE) : "",
     });
   }
 
-  const tallies = Object.fromEntries(COLOURS.map((c) => [c, 0])) as Record<
-    Colour,
-    number
-  >;
-  for (const p of pairAnswers) tallies[p.picked] += 1;
+  const raw = rawStrengths(
+    sliderAnswers.map((q) => ({
+      a: q.a.colour,
+      b: q.b.colour,
+      value: q.value,
+    })),
+    statementAnswers,
+  );
 
-  return { pairs: pairAnswers, statements: statementAnswers, tallies };
+  return { sliders: sliderAnswers, statements: statementAnswers, raw };
 }
 
 export async function POST(request: Request) {
@@ -118,16 +126,16 @@ export async function POST(request: Request) {
   if (usage === "limit") return fail(429, "limit");
 
   // Everything else known about them, minus any earlier colour pie.
-  const context = await loadProfileContext(supabase, user.id, { exclude: ["colour_pie"] });
+  const context = await loadProfileContext(supabase, user.id, {
+    exclude: ["colour_pie"],
+  });
 
   const userMessage = [
-    'Sight test. Each pair asked "Which matters more to you?":',
-    ...answers.pairs.map(
-      (p) =>
-        `- ${p.options.map((o) => `"${o.text}" (${o.colour})`).join(" or ")}: picked ${p.picked}`,
+    'Sliders. Each asked "Which pulls you more?" between two options, on five steps: strongly the first, leaning to the first, both equally, leaning to the second, strongly the second.',
+    ...answers.sliders.map(
+      (q) =>
+        `- (${q.kind}) first: "${q.a.text}" (${q.a.colour}); second: "${q.b.text}" (${q.b.colour}). Answer: ${SLIDER_WORDS[q.value]} (${q.value} on -2 to 2)`,
     ),
-    "",
-    `Tallies: ${JSON.stringify(answers.tallies)}`,
     "",
     "Statements, rated from -2 (disagree) to 2 (agree), with anything they added in their own words:",
     ...answers.statements.map(
@@ -135,13 +143,15 @@ export async function POST(request: Request) {
         `- (${s.colour}) "${s.statement}": ${s.value}${s.note ? `\n  They added: """${s.note}"""` : ""}`,
     ),
     "",
+    `Raw strengths from these answers, 0 to 100: ${COLOURS.map((c) => `${c} ${answers.raw[c]}`).join(", ")}`,
+    "",
     "Everything else we know about them:",
     context.text,
     "",
     "Call the set_colour_pie tool once with your reading.",
   ].join("\n");
 
-  let verdict: ColourPieVerdict | null = null;
+  let verdict: ToolVerdict | null = null;
   let logged = false;
 
   for (let attempt = 0; attempt < MAX_ATTEMPTS && !verdict; attempt++) {
@@ -174,10 +184,14 @@ export async function POST(request: Request) {
       (b): b is Anthropic.Beta.BetaToolUseBlock =>
         b.type === "tool_use" && b.name === "set_colour_pie",
     );
-    verdict = cleanVerdict(call?.input);
+    verdict = cleanToolVerdict(call?.input);
   }
 
   if (!verdict) return fail(422, "failed");
+
+  // Claude may move each strength by up to 20; the colours are chosen in code.
+  const strengths = clampAdjusted(answers.raw, verdict.strengths);
+  const colours = chooseColours(strengths);
 
   const { error } = await supabase.from("system_results").upsert(
     {
@@ -187,12 +201,20 @@ export async function POST(request: Request) {
       confidence: verdict.confidence,
       reasoning: verdict.summary,
       value: {
-        colours: verdict.colours,
+        colours,
+        strengths,
         reasons: verdict.reasons,
         summary: verdict.summary,
         answers: {
-          pairs: answers.pairs,
+          sliders: answers.sliders.map(({ id, kind, a, b, value }) => ({
+            id,
+            kind,
+            a,
+            b,
+            value,
+          })),
           statements: answers.statements,
+          raw: answers.raw,
         },
       },
       updated_at: new Date().toISOString(),
@@ -204,5 +226,11 @@ export async function POST(request: Request) {
     return fail(500, "failed");
   }
 
-  return NextResponse.json(verdict);
+  return NextResponse.json({
+    colours,
+    strengths,
+    reasons: verdict.reasons,
+    summary: verdict.summary,
+    confidence: verdict.confidence,
+  });
 }

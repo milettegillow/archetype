@@ -4,20 +4,23 @@ import { OUT_OF_STEAM } from "@/lib/display";
 import { useEffect, useRef, useState } from "react";
 import {
   NOTE_LABEL,
-  PAIR_PROMPT,
-  PAIRS,
   SCALE_HIGH,
   SCALE_LOW,
-  type Colour,
+  SLIDER_PROMPT,
+  SLIDERS,
+  STATEMENTS,
+  type SliderQuestion,
   type Statement,
 } from "@/lib/colour-pie-bank";
 import {
   answeredCount,
-  chosenStatements,
   clearProgress,
+  isComplete,
   loadProgress,
   newProgress,
   saveProgress,
+  sliderAt,
+  statementAt,
   submission,
   TOTAL_STEPS,
   type Progress,
@@ -46,13 +49,6 @@ type Props = {
   onDone: () => void;
   onClose: () => void;
 };
-
-function isComplete(p: Progress) {
-  return (
-    Object.keys(p.pairAnswers).length === PAIRS.length &&
-    chosenStatements(p).every((s) => p.statementAnswers[s.id])
-  );
-}
 
 export function ColourPieFlow({
   signedIn,
@@ -146,14 +142,13 @@ export function ColourPieFlow({
   }
 
   const step = Math.min(progress.step, TOTAL_STEPS - 1);
-  const statements = chosenStatements(progress);
   const answered = answeredCount(progress);
 
-  function pickPair(id: string, colour: Colour) {
+  function answerSlider(id: string, value: number) {
     if (!progress) return;
     update({
       ...progress,
-      pairAnswers: { ...progress.pairAnswers, [id]: colour },
+      sliderAnswers: { ...progress.sliderAnswers, [id]: value },
       step: progress.step + 1,
     });
   }
@@ -186,43 +181,26 @@ export function ColourPieFlow({
         Reading your colours…
       </p>
     );
-  } else if (step < PAIRS.length) {
-    const { id, swapped } = progress.pairOrder[step];
-    const pair = PAIRS.find((p) => p.id === id)!;
-    const options = swapped ? [pair.options[1], pair.options[0]] : pair.options;
+  } else if (step < SLIDERS.length) {
+    const { question, swapped } = sliderAt(progress, step);
     screen = (
-      <div className="flex flex-col gap-5">
-        <h2 id="flow-question" className="text-[28px] text-ink">
-          {PAIR_PROMPT}
-        </h2>
-        <div
-          role="group"
-          aria-labelledby="flow-question"
-          className="grid grid-cols-1 gap-3 sm:grid-cols-2"
-        >
-          {options.map((option) => (
-            <button
-              key={option.colour}
-              type="button"
-              className="btn btn-choice"
-              aria-pressed={progress.pairAnswers[id] === option.colour}
-              onClick={() => pickPair(id, option.colour)}
-            >
-              {option.text}
-            </button>
-          ))}
-        </div>
-      </div>
+      <SliderScreen
+        key={question.id}
+        question={question}
+        swapped={swapped}
+        initial={progress.sliderAnswers[question.id]}
+        onAnswer={(value) => answerSlider(question.id, value)}
+      />
     );
   } else {
-    const index = step - PAIRS.length;
-    const statement = statements[index];
+    const index = step - SLIDERS.length;
+    const statement = statementAt(progress, index);
     screen = statement ? (
       <StatementScreen
         key={statement.id}
         statement={statement}
         initial={progress.statementAnswers[statement.id]}
-        last={index === statements.length - 1}
+        last={index === STATEMENTS.length - 1}
         onAnswer={(answer, last) => answerStatement(statement, answer, last)}
       />
     ) : null;
@@ -288,6 +266,88 @@ export function ColourPieFlow({
         </section>
       </div>
     </dialog>
+  );
+}
+
+const PULL_STEPS = [-2, -1, 0, 1, 2];
+
+/**
+ * Five steps between two options, nothing picked to start. Values are shown
+ * left to right, then stored relative to the question's a and b.
+ */
+function SliderScreen({
+  question,
+  swapped,
+  initial,
+  onAnswer,
+}: {
+  question: SliderQuestion;
+  swapped: boolean;
+  initial?: number;
+  onAnswer: (value: number) => void;
+}) {
+  const left = swapped ? question.b : question.a;
+  const right = swapped ? question.a : question.b;
+  const toShown = (v: number) => (swapped ? -v : v);
+  const [shown, setShown] = useState<number | null>(
+    initial === undefined ? null : toShown(initial),
+  );
+  const headingId = `slider-${question.id}`;
+
+  const stepLabel = (v: number) =>
+    v === 0
+      ? "Both equally"
+      : `${Math.abs(v) === 2 ? "Strongly" : "Leaning"}: ${v < 0 ? left.text : right.text}`;
+
+  return (
+    <form
+      className="flex flex-col gap-6"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (shown !== null) onAnswer(toShown(shown));
+      }}
+    >
+      <h2 id={headingId} className="text-[28px] text-ink">
+        {SLIDER_PROMPT}
+      </h2>
+
+      <div className="flex flex-col gap-4">
+        <div aria-hidden className="grid grid-cols-2 gap-6">
+          <p className="font-display text-[20px] leading-snug text-ink">
+            {left.text}
+          </p>
+          <p className="text-right font-display text-[20px] leading-snug text-ink">
+            {right.text}
+          </p>
+        </div>
+        <div
+          role="radiogroup"
+          aria-labelledby={headingId}
+          className="pull-scale"
+        >
+          {PULL_STEPS.map((v) => (
+            <label key={v} className="pull-step">
+              <input
+                type="radio"
+                name={headingId}
+                value={v}
+                checked={shown === v}
+                onChange={() => setShown(v)}
+                aria-label={stepLabel(v)}
+                className="sr-only"
+              />
+              <span aria-hidden className="pull-dot" />
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <button type="submit" className="btn" disabled={shown === null}>
+          Next
+        </button>
+      </div>
+    </form>
   );
 }
 

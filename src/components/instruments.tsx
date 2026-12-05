@@ -2,6 +2,7 @@
 
 import { useState, type CSSProperties } from "react";
 import { formatPercent } from "@/lib/bigFive";
+import { glowOpacity } from "@/lib/colour-pie-score";
 import {
   COLOUR_HEX,
   COLOUR_NAMES,
@@ -58,10 +59,16 @@ type ColourDialProps = {
   displaySize?: number;
   /** Chosen colours, strongest first. Each lights its own socket. */
   lit?: Colour[];
+  /** 0 to 100 per colour. When given, a chosen socket glows by its strength. */
+  strengths?: Partial<Record<Colour, number>>;
 };
 
 /** Sockets run clockwise from the top in pie order: white, blue, black, red, green. */
-export function ColourDial({ displaySize = 170, lit = [] }: ColourDialProps) {
+export function ColourDial({
+  displaySize = 170,
+  lit = [],
+  strengths,
+}: ColourDialProps) {
   const size = 260;
   const c = size / 2;
   const socketRadius = 86;
@@ -145,7 +152,12 @@ export function ColourDial({ displaySize = 170, lit = [] }: ColourDialProps) {
                 strokeWidth={s.colour === "black" ? 2 : 0}
                 style={
                   {
-                    "--light-opacity": rank <= 0 ? 1 : 0.75,
+                    "--light-opacity":
+                      strengths?.[s.colour] !== undefined
+                        ? glowOpacity(strengths[s.colour] as number)
+                        : rank <= 0
+                          ? 1
+                          : 0.75,
                     transitionDelay: `${Math.max(rank, 0) * 400}ms`,
                   } as CSSProperties
                 }

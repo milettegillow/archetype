@@ -46,12 +46,8 @@ import {
   type Derived,
 } from "@/lib/profile";
 import { colourList } from "@/lib/display";
-import type { ArguableSystem } from "@/lib/schemas";
-import {
-  clearProgress,
-  readColourPie,
-  type ColourPieVerdict,
-} from "@/lib/colourPie";
+import type { ArguableSystem, ColourPieValue } from "@/lib/schemas";
+import { clearProgress, readColourPie } from "@/lib/colourPie";
 import { createClient } from "@/lib/supabase/client";
 import { DERIVED_SYSTEMS } from "@/lib/systems";
 import type { TestId } from "@/lib/tests";
@@ -141,7 +137,7 @@ export function Dashboard() {
   const [deriveError, setDeriveError] = useState<
     keyof typeof DERIVE_MESSAGES | null
   >(null);
-  const [colourPie, setColourPie] = useState<ColourPieVerdict | null>(null);
+  const [colourPie, setColourPie] = useState<ColourPieValue | null>(null);
   const [flow, setFlow] = useState<"closed" | "open" | "autoSubmit">("closed");
   const [resultRows, setResultRows] = useState<Record<string, ResultRow>>({});
   const [drawer, setDrawer] = useState<{
@@ -617,7 +613,11 @@ export function Dashboard() {
             {colourPie ? (
               <div className="flex flex-col items-center gap-3 text-center">
                 <div className="relative flex flex-col items-center gap-2">
-                  <ColourDial displaySize={170} lit={colourPie.colours} />
+                  <ColourDial
+                    displaySize={170}
+                    lit={colourPie.colours}
+                    strengths={colourPie.strengths}
+                  />
                   <h3 className="text-[22px] text-bronze">
                     {colourList(colourPie.colours)}
                   </h3>

@@ -158,33 +158,82 @@ function ranked<T extends string>(options: readonly T[], x: unknown) {
 
 export type ColourPieValue = {
   colours: Colour[];
+  /** Reason lines for the chosen colours, in the same order. */
   reasons: { colour: Colour; line: string }[];
   summary: string;
+  /** 0 to 100 per colour. Missing on results saved before strengths existed. */
+  strengths?: Record<Colour, number>;
+  /** One line per colour, chosen or not. Missing on older results. */
+  allReasons?: Record<Colour, string>;
 };
 
+function readStrengths(x: unknown): Record<Colour, number> | undefined {
+  const o = obj(x);
+  if (!o) return undefined;
+  const out = {} as Record<Colour, number>;
+  for (const c of COLOURS) {
+    const n = o[c];
+    if (typeof n !== "number" || !Number.isFinite(n)) return undefined;
+    out[c] = Math.round(Math.min(Math.max(n, 0), 100));
+  }
+  return out;
+}
+
+function readReasonMap(x: unknown): Record<Colour, string> | undefined {
+  const o = obj(x);
+  if (!o) return undefined;
+  const out = {} as Record<Colour, string>;
+  for (const c of COLOURS) {
+    const l = text(o[c], 400);
+    if (!l) return undefined;
+    out[c] = l;
+  }
+  return out;
+}
+
+/**
+ * Reads a colour pie value. Accepts the current shape (strengths, and a reason
+ * per colour) and the older one (a reason per chosen colour, no strengths).
+ */
 export function validateColourPie(x: unknown): ColourPieValue | null {
   const o = obj(x);
   if (!o) return null;
   const colours = Array.isArray(o.colours) ? o.colours : [];
-  const reasons = Array.isArray(o.reasons) ? o.reasons : [];
   const summary = text(o.summary, 400);
-  if (colours.length < 1 || colours.length > 3) return null;
+  if (colours.length < 1 || colours.length > 3 || !summary) return null;
   if (!colours.every((c) => oneOf(COLOURS, c))) return null;
   if (new Set(colours).size !== colours.length) return null;
-  if (reasons.length !== colours.length || !summary) return null;
+  const chosen = colours as Colour[];
 
-  const clean = reasons.map((r, i) => {
-    const rr = obj(r);
-    const l = text(rr?.line, 400);
-    return rr?.colour === colours[i] && l
-      ? { colour: colours[i] as Colour, line: l }
-      : null;
-  });
-  if (clean.some((r) => !r)) return null;
+  if (Array.isArray(o.reasons)) {
+    const reasons = o.reasons;
+    if (reasons.length !== chosen.length) return null;
+    const clean = reasons.map((r, i) => {
+      const rr = obj(r);
+      const l = text(rr?.line, 400);
+      return rr?.colour === chosen[i] && l
+        ? { colour: chosen[i], line: l }
+        : null;
+    });
+    if (clean.some((r) => !r)) return null;
+    const strengths = readStrengths(o.strengths);
+    return {
+      colours: chosen,
+      reasons: clean as ColourPieValue["reasons"],
+      summary,
+      ...(strengths ? { strengths } : {}),
+    };
+  }
+
+  const allReasons = readReasonMap(o.reasons);
+  const strengths = readStrengths(o.strengths);
+  if (!allReasons || !strengths) return null;
   return {
-    colours: colours as Colour[],
-    reasons: clean as ColourPieValue["reasons"],
+    colours: chosen,
+    reasons: chosen.map((c) => ({ colour: c, line: allReasons[c] })),
     summary,
+    strengths,
+    allReasons,
   };
 }
 

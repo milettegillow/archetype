@@ -1,6 +1,6 @@
 /**
  * Colour pie question bank. Edit the wording here; the flow logic lives in
- * src/lib/colourPie.ts. Colour names are never shown during the questions.
+ * src/lib/colourPie.ts and the scoring in src/lib/colour-pie-score.ts. Colour names are never shown during the questions.
  */
 
 export const COLOURS = ["white", "blue", "black", "red", "green"] as const;
@@ -23,89 +23,150 @@ export const COLOUR_HEX: Record<Colour, string> = {
   green: "#4c8a4f",
 };
 
-export const PAIR_PROMPT = "Which matters more to you?";
+export const SLIDER_PROMPT = "Which pulls you more?";
 export const SCALE_LOW = "Disagree";
 export const SCALE_HIGH = "Agree";
 export const NOTE_LABEL = "Anything to add?";
 
-export type PairOption = { colour: Colour; text: string };
-export type Pair = { id: string; options: [PairOption, PairOption] };
+export type SliderSide = { colour: Colour; text: string };
 
-export const PAIRS: Pair[] = [
+/**
+ * One question per pair of colours about what you want (ends) and one about
+ * how you get it (means). Answers run from -2 (strongly a) to 2 (strongly b).
+ */
+export type SliderQuestion = {
+  id: string;
+  kind: "ends" | "means";
+  a: SliderSide;
+  b: SliderSide;
+};
+
+export const SLIDERS: SliderQuestion[] = [
   {
-    id: "white-blue",
-    options: [
-      { colour: "white", text: "Everyone playing by the same rules" },
-      { colour: "blue", text: "Getting it exactly right" },
-    ],
+    id: "white-blue-ends",
+    kind: "ends",
+    a: { colour: "white", text: "A world where everyone's treated fairly" },
+    b: { colour: "blue", text: "A world where everything's understood" },
   },
   {
-    id: "white-black",
-    options: [
-      { colour: "white", text: "Doing what's right for the group" },
-      { colour: "black", text: "Doing what's right for you" },
-    ],
+    id: "white-black-ends",
+    kind: "ends",
+    a: { colour: "white", text: "Security for the people around you" },
+    b: { colour: "black", text: "The power to get what you want" },
   },
   {
-    id: "white-red",
-    options: [
-      { colour: "white", text: "Keeping your promises" },
-      { colour: "red", text: "Following your heart" },
-    ],
+    id: "white-red-ends",
+    kind: "ends",
+    a: { colour: "white", text: "Peace and stability" },
+    b: { colour: "red", text: "Freedom to be fully yourself" },
   },
   {
-    id: "white-green",
-    options: [
-      { colour: "white", text: "Building a better system" },
-      { colour: "green", text: "Trusting what's already there" },
-    ],
+    id: "white-green-ends",
+    kind: "ends",
+    a: { colour: "white", text: "A society that's just" },
+    b: { colour: "green", text: "A world in natural balance" },
   },
   {
-    id: "blue-black",
-    options: [
-      { colour: "blue", text: "Understanding how it works" },
-      { colour: "black", text: "Making it work for you" },
-    ],
+    id: "blue-black-ends",
+    kind: "ends",
+    a: { colour: "blue", text: "Getting it exactly right" },
+    b: { colour: "black", text: "Getting what you want" },
   },
   {
-    id: "blue-red",
-    options: [
-      { colour: "blue", text: "Thinking it through first" },
-      { colour: "red", text: "Acting on instinct" },
-    ],
+    id: "blue-red-ends",
+    kind: "ends",
+    a: { colour: "blue", text: "Becoming the best version of yourself" },
+    b: { colour: "red", text: "Being exactly who you are" },
   },
   {
-    id: "blue-green",
-    options: [
-      { colour: "blue", text: "Becoming who you could be" },
-      { colour: "green", text: "Accepting who you are" },
-    ],
+    id: "blue-green-ends",
+    kind: "ends",
+    a: { colour: "blue", text: "Progress" },
+    b: { colour: "green", text: "Contentment" },
   },
   {
-    id: "black-red",
-    options: [
-      { colour: "black", text: "Playing the long game" },
-      { colour: "red", text: "Living in the moment" },
-    ],
+    id: "black-red-ends",
+    kind: "ends",
+    a: { colour: "black", text: "The power to shape things" },
+    b: { colour: "red", text: "No one telling you what to do" },
   },
   {
-    id: "black-green",
-    options: [
-      { colour: "black", text: "Rising above where you started" },
-      { colour: "green", text: "Knowing where you belong" },
-    ],
+    id: "black-green-ends",
+    kind: "ends",
+    a: { colour: "black", text: "Rising as high as you can" },
+    b: { colour: "green", text: "Being part of something bigger" },
   },
   {
-    id: "red-green",
-    options: [
-      { colour: "red", text: "Breaking free" },
-      { colour: "green", text: "Putting down roots" },
-    ],
+    id: "red-green-ends",
+    kind: "ends",
+    a: { colour: "red", text: "Adventure" },
+    b: { colour: "green", text: "Belonging" },
+  },
+  {
+    id: "white-blue-means",
+    kind: "means",
+    a: { colour: "white", text: "Agree the rules and stick to them" },
+    b: { colour: "blue", text: "Study the problem until it's solved" },
+  },
+  {
+    id: "white-black-means",
+    kind: "means",
+    a: { colour: "white", text: "Do what's expected of you" },
+    b: { colour: "black", text: "Use every advantage you've got" },
+  },
+  {
+    id: "white-red-means",
+    kind: "means",
+    a: { colour: "white", text: "Honour your commitments" },
+    b: { colour: "red", text: "Honour your feelings" },
+  },
+  {
+    id: "white-green-means",
+    kind: "means",
+    a: { colour: "white", text: "Build better structures" },
+    b: { colour: "green", text: "Let things grow the way they're meant to" },
+  },
+  {
+    id: "blue-black-means",
+    kind: "means",
+    a: { colour: "blue", text: "Learn everything first" },
+    b: { colour: "black", text: "Seize the opening when it comes" },
+  },
+  {
+    id: "blue-red-means",
+    kind: "means",
+    a: { colour: "blue", text: "Work it out on paper" },
+    b: { colour: "red", text: "Learn by throwing yourself in" },
+  },
+  {
+    id: "blue-green-means",
+    kind: "means",
+    a: { colour: "blue", text: "Change what isn't working" },
+    b: { colour: "green", text: "Trust the way things are" },
+  },
+  {
+    id: "black-red-means",
+    kind: "means",
+    a: { colour: "black", text: "Wait, then strike" },
+    b: { colour: "red", text: "Go all in on what you love" },
+  },
+  {
+    id: "black-green-means",
+    kind: "means",
+    a: { colour: "black", text: "Make your own luck" },
+    b: { colour: "green", text: "Trust the natural order" },
+  },
+  {
+    id: "red-green-means",
+    kind: "means",
+    a: { colour: "red", text: "Break free of what holds you back" },
+    b: { colour: "green", text: "Put down roots and grow" },
   },
 ];
 
 export type Statement = { id: string; colour: Colour; text: string };
 
+/** Two per colour, all asked after the sliders. */
 export const STATEMENTS: Statement[] = [
   {
     id: "white-1",
@@ -137,7 +198,11 @@ export const STATEMENTS: Statement[] = [
     colour: "black",
     text: "Ambition is nothing to apologise for.",
   },
-  { id: "red-1", colour: "red", text: "I trust my gut over a plan." },
+  {
+    id: "red-1",
+    colour: "red",
+    text: "I'd rather live honestly than comfortably.",
+  },
   {
     id: "red-2",
     colour: "red",
@@ -154,6 +219,3 @@ export const STATEMENTS: Statement[] = [
     text: "I feel most like myself outdoors or with my people.",
   },
 ];
-
-/** Colours ranked 2nd, 3rd and 4th by the sight test get their statements asked. */
-export const STATEMENT_RANKS = [1, 2, 3];

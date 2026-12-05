@@ -52,6 +52,7 @@ export type DeckData = {
     colours: Colour[];
     label: string;
     reasons: { colour: Colour; line: string }[];
+    strengths?: Record<Colour, number>;
   } | null;
   singles: DeckResult[];
   traits: Trait[];
@@ -152,6 +153,7 @@ export function buildDeck({
           colours: pie.colours,
           label: resultLabel("colour_pie", pie),
           reasons: pie.reasons,
+          ...(pie.strengths ? { strengths: pie.strengths } : {}),
         }
       : null,
     singles: [

@@ -1,6 +1,6 @@
 import "server-only";
 import { BIG_FIVE_TRAITS, readBigFive } from "@/lib/bigFive";
-import { COLOUR_NAMES } from "@/lib/colour-pie-bank";
+import { COLOUR_NAMES, COLOURS } from "@/lib/colour-pie-bank";
 import { alignmentLabel, capitalise, type Trait } from "@/lib/profile";
 import { validateColourPie } from "@/lib/schemas";
 import type { createClient } from "@/lib/supabase/server";
@@ -67,7 +67,10 @@ function describe(row: ResultRow): string | null {
       const reasons = c.reasons
         .map((r) => `\n  ${COLOUR_NAMES[r.colour]}: ${r.line}`)
         .join("");
-      return `Colour pie: ${c.colours.map((x) => COLOUR_NAMES[x]).join(", ")}. ${c.summary}${reasons}`;
+      const strengths = c.strengths
+        ? `\n  Strengths out of 100: ${COLOURS.map((x) => `${COLOUR_NAMES[x]} ${c.strengths?.[x]}`).join(", ")}`
+        : "";
+      return `Colour pie: ${c.colours.map((x) => COLOUR_NAMES[x]).join(", ")}. ${c.summary}${reasons}${strengths}`;
     }
     case "house":
     case "element":

@@ -1,5 +1,7 @@
 "use client";
 
+import { COLOUR_NAMES, COLOURS } from "@/lib/colour-pie-bank";
+import { validateColourPie } from "@/lib/schemas";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { resolveRevision } from "@/app/actions";
 import { ARGUE_MESSAGE_MAX, readMessages, type ChatMessage } from "@/lib/chat";
@@ -140,12 +142,9 @@ function SystemDetail({
   const [error, setError] = useState<keyof typeof ERRORS | null>(null);
   const autoSent = useRef(false);
   const secondary = secondaryLabel(system, value);
-  const reasons =
-    system === "colour_pie" &&
-    Array.isArray((value as { reasons?: unknown })?.reasons)
-      ? ((value as { reasons: { colour: string; line: string }[] }).reasons ??
-        [])
-      : null;
+  const pie = system === "colour_pie" ? validateColourPie(value) : null;
+  const reasons = pie?.reasons ?? null;
+  const strengths = pie?.strengths ?? null;
 
   useEffect(() => {
     let cancelled = false;
@@ -236,6 +235,25 @@ function SystemDetail({
         reasons.map((r) => <p key={r.colour}>{r.line}</p>)
       ) : reasoning ? (
         <p>{reasoning}</p>
+      ) : null}
+      {strengths ? (
+        <dl className="flex flex-col gap-2">
+          {COLOURS.map((c) => (
+            <div
+              key={c}
+              className="grid grid-cols-[64px_1fr_32px] items-center gap-3"
+            >
+              <dt>{COLOUR_NAMES[c]}</dt>
+              <dd aria-hidden className="strength-track">
+                <span
+                  className="strength-fill"
+                  style={{ width: `${strengths[c]}%` }}
+                />
+              </dd>
+              <dd className="text-right tabular-nums">{strengths[c]}</dd>
+            </div>
+          ))}
+        </dl>
       ) : null}
 
       <section
