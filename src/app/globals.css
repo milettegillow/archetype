@@ -201,15 +201,51 @@ h3 {
   border-radius: 4px;
 }
 
-/* Compact test buttons --------------------------------------------------- */
+/* Other tests: quiet text buttons ---------------------------------------- */
 
-.btn-sm {
-  height: 32px;
-  padding: 0 12px;
+.test-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: #ecdcc4;
+  font-size: 16px;
+  cursor: pointer;
+  text-decoration: none;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
 }
 
-.btn-filled {
+.test-btn:hover,
+.test-btn:focus-visible {
   color: #e0ac68;
-  border-style: solid;
-  border-color: #e0ac68;
+}
+
+.test-btn:hover .test-btn-name,
+.test-btn:focus-visible .test-btn-name {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.test-btn:focus-visible {
+  outline: 3px solid #e0ac68;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.socket {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  border: 2px solid #8f6435;
+  background: #120d09;
+}
+
+.socket-lit {
+  border-color: #c08c52;
+  background: #c08c52;
 }

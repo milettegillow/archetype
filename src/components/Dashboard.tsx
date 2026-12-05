@@ -208,31 +208,29 @@ export function Dashboard() {
           <div
             role="group"
             aria-labelledby="other-tests-label"
-            className="mt-3 flex flex-wrap items-center gap-2"
+            className="mt-[14px] flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-bronze-deep pt-[14px]"
           >
-            <span id="other-tests-label" className="mr-1 text-ink">
+            <span id="other-tests-label" className="text-ink">
               Other tests
             </span>
-            {OTHER_TESTS.map(({ system, name }) => {
-              const result = otherResults.known[system];
-              return (
-                <button
-                  key={system}
-                  type="button"
-                  className={`btn btn-sm ${result ? "btn-filled" : ""}`}
-                  aria-label={result ? `${name}: ${result}` : name}
-                >
-                  {result ?? name}
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              className={`btn btn-sm ${otherResults.other ? "btn-filled" : ""}`}
-              aria-label={otherResults.other ? `Other: ${otherResults.other.name}` : "Other"}
-            >
-              {otherResults.other?.name ?? "Other"}
-            </button>
+            {[
+              ...OTHER_TESTS.map(({ system, name }) => ({
+                key: system,
+                name,
+                result: otherResults.known[system] ?? null,
+              })),
+              { key: "other", name: "Other", result: otherResults.other?.name ?? null },
+            ].map(({ key, name, result }) => (
+              <button
+                key={key}
+                type="button"
+                className="test-btn"
+                aria-label={result ? `${name}: ${result}` : name}
+              >
+                <span aria-hidden className={`socket ${result ? "socket-lit" : ""}`} />
+                <span className="test-btn-name">{result ?? name}</span>
+              </button>
+            ))}
           </div>
         </Panel>
 
