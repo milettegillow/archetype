@@ -43,7 +43,7 @@ import {
 } from "@/lib/profile";
 import { colourList } from "@/lib/display";
 import type { ArguableSystem, ColourPieValue } from "@/lib/schemas";
-import { clearProgress, readColourPie } from "@/lib/colourPie";
+import { readColourPie } from "@/lib/colourPie";
 import { createClient } from "@/lib/supabase/client";
 import { DERIVED_SYSTEMS } from "@/lib/systems";
 import type { TestId } from "@/lib/tests";
@@ -391,20 +391,6 @@ export function Dashboard() {
     }
   }
 
-  async function redoColourPie() {
-    clearProgress();
-    setColourPie(null);
-    if (account) {
-      await createClient()
-        .from("system_results")
-        .delete()
-        .eq("user_id", account.id)
-        .eq("system", "colour_pie");
-      await refreshResults(account.id);
-    }
-    setFlow("open");
-  }
-
   function openUpload(test: TestId) {
     setUploadTest(test);
     if (!account) {
@@ -700,8 +686,12 @@ export function Dashboard() {
                       Check against my Big Five
                     </button>
                   ) : null}
-                  <button type="button" className="btn" onClick={redoColourPie}>
-                    Redo
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => openSystem("colour_pie")}
+                  >
+                    More
                   </button>
                 </div>
               </div>
