@@ -650,8 +650,9 @@ export function Dashboard() {
           <div className="flex flex-col items-center gap-3 text-center max-md:[&_svg]:h-[150px] max-md:[&_svg]:w-[150px]">
             {colourPie ? (
               <div className="flex flex-col items-center gap-3 text-center">
-                <div className="relative flex flex-col items-center gap-2">
+                <div className="hover-lift relative flex flex-col items-center gap-2">
                   <ColourDial
+                    className="dial-lift lift-target"
                     displaySize={170}
                     lit={colourPie.colours}
                     strengths={colourPie.strengths}
@@ -720,7 +721,7 @@ export function Dashboard() {
             {DERIVED_SYSTEMS.map((system, i) => {
               const text = readingText(system.id, derived);
               return (
-                <div key={system.id} className="relative">
+                <div key={system.id} className="hover-lift relative">
                   <Reading
                     name={system.name}
                     system={system.id}
@@ -760,7 +761,7 @@ export function Dashboard() {
         <Panel title="Spirit picks" settled={hasSpirit}>
           <div className="flex flex-wrap justify-around gap-4 max-md:grid max-md:grid-cols-3 max-md:gap-2">
             {spiritPicks.map((pick) => (
-              <div key={pick.label} className="relative">
+              <div key={pick.label} className="hover-lift relative">
                 <Porthole label={pick.label} result={pick.result} />
                 {pick.result ? (
                   <button
@@ -787,7 +788,7 @@ export function Dashboard() {
                 return (
                   <li
                     key={i}
-                    className={`relative flex flex-col items-center gap-1 text-center ${derived.traits ? "w-[92px] max-md:w-auto" : ""}`}
+                    className={`hover-lift relative flex flex-col items-center gap-1 text-center ${derived.traits ? "w-[92px] max-md:w-auto" : ""}`}
                   >
                     <Bulb lit={Boolean(trait)} delay={i * 150} />
                     {trait ? (

@@ -11,6 +11,8 @@ import {
   type ReactNode,
 } from "react";
 import { BigFiveDetail, ColourPieTheory } from "@/components/Theory";
+import { SystemOptions } from "@/components/SystemOptions";
+import { SYSTEM_INTROS } from "@/lib/system-info";
 import type { BigFiveValue } from "@/lib/bigFive";
 import { resolveRevision } from "@/app/actions";
 import { ARGUE_MESSAGE_MAX, readMessages, type ChatMessage } from "@/lib/chat";
@@ -245,6 +247,7 @@ function SystemDetail({
 
   return (
     <div className="flex flex-col gap-4">
+      {isTileSystem(system) ? <p>{SYSTEM_INTROS[system]}</p> : null}
       <div className="flex items-center gap-4">
         {isTileSystem(system) ? (
           <ResultTile system={system} value={value} className="h-24 w-24" />
@@ -283,6 +286,9 @@ function SystemDetail({
 
       {system === "colour_pie" ? (
         <ColourPieTheory chosen={pie?.colours ?? []} />
+      ) : null}
+      {isTileSystem(system) ? (
+        <SystemOptions system={system} value={value} />
       ) : null}
 
       <section

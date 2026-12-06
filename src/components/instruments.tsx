@@ -101,6 +101,7 @@ type ColourDialProps = {
   lit?: Colour[];
   /** 0 to 100 per colour. When given, a chosen socket glows by its strength. */
   strengths?: Partial<Record<Colour, number>>;
+  className?: string;
 };
 
 /** Sockets run clockwise from the top in pie order: white, blue, black, red, green. */
@@ -108,6 +109,7 @@ export function ColourDial({
   displaySize = 170,
   lit = [],
   strengths,
+  className = "",
 }: ColourDialProps) {
   const size = 260;
   const c = size / 2;
@@ -133,7 +135,7 @@ export function ColourDial({
           ? `Colour pie dial: ${lit.map((c) => COLOUR_NAMES[c]).join(", ")}`
           : "Colour pie dial, no colours set"
       }
-      className="max-w-full"
+      className={`max-w-full ${className}`}
     >
       <defs>
         <radialGradient id="dial-face" cx="50%" cy="40%" r="65%">
@@ -256,7 +258,7 @@ export function Reading({
         system={system}
         value={text ? value : null}
         delay={delay}
-        className="h-20 w-20 max-md:h-[72px] max-md:w-[72px]"
+        className="lift-target h-20 w-20 max-md:h-[72px] max-md:w-[72px]"
       />
       <figcaption className="flex flex-col items-center">
         <h3 className="text-[18px] text-ink">{name}</h3>
@@ -290,9 +292,8 @@ export function Porthole({
     <figure className="flex flex-col items-center gap-2">
       <div
         aria-hidden
-        className="porthole h-16 w-16 rounded-full"
+        className="porthole lift-target h-16 w-16 rounded-full"
         data-lit={result ? "true" : undefined}
-        style={{ border: `4px solid ${EDGE}` }}
       />
       <figcaption className="flex flex-col items-center text-center">
         <span className="text-ink">{label}</span>
@@ -318,9 +319,9 @@ export function Bulb({
   return (
     <div
       aria-hidden
-      className="bulb h-9 w-9 shrink-0 rounded-full max-md:h-8 max-md:w-8"
+      className="bulb lift-target h-9 w-9 shrink-0 rounded-full max-md:h-8 max-md:w-8"
       data-lit={lit ? "true" : undefined}
-      style={{ border: `2px solid ${EDGE}`, transitionDelay: `${delay}ms` }}
+      style={{ "--bulb-delay": `${delay}ms` } as CSSProperties}
     />
   );
 }

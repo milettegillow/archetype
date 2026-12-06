@@ -118,6 +118,10 @@ type Props = {
   className?: string;
   /** Stagger before the wipe, in ms. */
   delay?: number;
+  /** One option in full colour with its icon centred, no split. Uses value.primary. */
+  single?: boolean;
+  /** Wipe in on mount. Off for the small option tiles in the drawer. */
+  animate?: boolean;
 };
 
 export function ResultTile({
@@ -125,8 +129,12 @@ export function ResultTile({
   value,
   className = "",
   delay = 0,
+  single = false,
+  animate = true,
 }: Props) {
   const v = obj(value);
+  const wipe = (kind: "primary" | "secondary") =>
+    animate ? `tile-wipe-${kind}` : "";
   const style = { "--tile-delay": `${delay}ms` } as CSSProperties;
 
   if (system === "alignment") {
@@ -147,7 +155,7 @@ export function ResultTile({
                   {lit ? (
                     <span
                       key={`${o}-${m}-lit`}
-                      className="result-tile-cell-lit tile-wipe-primary"
+                      className={`result-tile-cell-lit ${wipe("primary")}`}
                     />
                   ) : null}
                 </span>
@@ -172,13 +180,36 @@ export function ResultTile({
   );
   const filled = primary && secondary;
 
+  if (single) {
+    return (
+      <div aria-hidden className={`result-tile ${className}`} style={style}>
+        {primary ? (
+          <div
+            className={`result-tile-full ${wipe("primary")}`}
+            style={{ background: primary.colour }}
+          >
+            {primary.icon ? (
+              <span
+                className="result-tile-icon-single"
+                style={{ color: primary.light ? DARK_ICON : LIGHT_ICON }}
+              >
+                {primary.icon}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+        <span className="result-tile-ring" />
+      </div>
+    );
+  }
+
   return (
     <div aria-hidden className={`result-tile ${className}`} style={style}>
       {filled ? (
         <>
           <div
             key={`p-${primary.key}`}
-            className="result-tile-primary tile-wipe-primary"
+            className={`result-tile-primary ${wipe("primary")}`}
             style={{ background: primary.colour }}
           >
             {primary.icon ? (
@@ -192,7 +223,7 @@ export function ResultTile({
           </div>
           <div
             key={`s-${secondary.key}`}
-            className="result-tile-secondary tile-wipe-secondary"
+            className={`result-tile-secondary ${wipe("secondary")}`}
             style={{ background: secondary.colour }}
           >
             {secondary.icon ? (

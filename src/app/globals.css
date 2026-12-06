@@ -245,13 +245,17 @@ h3 {
 /* Readings: portholes and bulbs ------------------------------------------- */
 
 .porthole {
+  border: 4px solid #8f6435;
   background: radial-gradient(circle at 35% 30%, #1d1610, #120d09 70%);
   box-shadow:
     inset 0 0 10px rgb(0 0 0 / 0.9),
     0 0 0 2px #1a120c;
   transition:
     background 600ms ease,
-    box-shadow 600ms ease;
+    box-shadow 600ms ease,
+    transform 150ms ease,
+    border-color 150ms ease,
+    filter 150ms ease;
 }
 
 .porthole[data-lit] {
@@ -263,11 +267,16 @@ h3 {
 }
 
 .bulb {
+  border: 2px solid #8f6435;
   background: radial-gradient(circle at 38% 32%, #2a2017, #120d09 72%);
   box-shadow: inset 0 0 6px rgb(0 0 0 / 0.85);
+  /* The light-up is staggered per bulb; the hover lift is not. */
   transition:
-    background 400ms ease,
-    box-shadow 400ms ease;
+    background 400ms ease var(--bulb-delay, 0ms),
+    box-shadow 400ms ease var(--bulb-delay, 0ms),
+    transform 150ms ease,
+    border-color 150ms ease,
+    filter 150ms ease;
 }
 
 .bulb[data-lit] {
@@ -280,7 +289,9 @@ h3 {
 @media (prefers-reduced-motion: reduce) {
   .porthole,
   .bulb {
-    transition: none;
+    transition:
+      border-color 150ms ease,
+      filter 150ms ease;
   }
 }
 
@@ -390,13 +401,8 @@ h3 {
   transition: background 150ms;
 }
 
-.hit-area:hover {
-  background: rgb(224 172 104 / 0.06);
-}
-
 .hit-area:focus-visible {
-  outline: 3px solid #e0ac68;
-  outline-offset: 2px;
+  outline: none;
 }
 
 .btn-sm {
@@ -810,6 +816,10 @@ h3 {
   border: 3px solid #8f6435;
   border-radius: 8px;
   background: #120d09;
+  transition:
+    transform 150ms ease,
+    border-color 150ms ease,
+    filter 150ms ease;
 }
 
 .result-tile-ring {
@@ -852,6 +862,19 @@ h3 {
   left: 63%;
   width: 22%;
   height: 22%;
+}
+
+.result-tile-full {
+  position: absolute;
+  inset: 0;
+}
+
+.result-tile-icon-single {
+  position: absolute;
+  top: 20%;
+  left: 20%;
+  width: 60%;
+  height: 60%;
 }
 
 .result-tile-diagonal {
@@ -981,4 +1004,61 @@ h3 {
   outline: 3px solid #e0ac68;
   outline-offset: 3px;
   border-radius: 4px;
+}
+
+/* Hover and keyboard focus on clickable results: the invisible hit-area button
+   lifts the visual it covers, brightens its border and adds a glow. */
+
+.dial-lift {
+  transition:
+    transform 150ms ease,
+    filter 150ms ease;
+}
+
+.hover-lift:has(> .hit-area:hover) .lift-target,
+.hover-lift:has(> .hit-area:focus-visible) .lift-target {
+  transform: translateY(-2px);
+  border-color: #e0ac68;
+  filter: drop-shadow(0 0 6px rgb(224 172 104 / 0.55));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .result-tile,
+  .dial-lift {
+    transition:
+      border-color 150ms ease,
+      filter 150ms ease;
+  }
+
+  .hover-lift:has(> .hit-area:hover) .lift-target,
+  .hover-lift:has(> .hit-area:focus-visible) .lift-target {
+    transform: none;
+  }
+}
+
+/* Option rows in the drawers: a button that expands to say more. */
+.option-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.option-row:hover,
+.option-row[aria-expanded="true"] {
+  background: rgb(224 172 104 / 0.06);
+}
+
+.option-row:focus-visible {
+  outline: 3px solid #e0ac68;
+  outline-offset: 1px;
 }
