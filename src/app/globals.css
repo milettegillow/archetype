@@ -181,6 +181,12 @@ h3 {
   color: #e0ac68;
 }
 
+.link-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  color: #ecdcc4;
+}
+
 .link-btn:focus-visible {
   outline: 3px solid #e0ac68;
   outline-offset: 3px;

@@ -284,6 +284,21 @@ export function Dashboard() {
     return () => subscription.subscription.unsubscribe();
   }, [loadForUser]);
 
+  /**
+   * After a code sign-in: close the sign-in modal (unless picking up pending
+   * input has already opened another), then load their data and carry on.
+   * The SIGNED_IN event may have done this already; loadForUser runs once.
+   */
+  async function handleSignedIn() {
+    setModal((m) => (m === "signIn" ? "none" : m));
+    const {
+      data: { user },
+    } = await createClient().auth.getUser();
+    if (!user) return;
+    setAccount({ id: user.id, email: user.email ?? null });
+    await loadForUser(user.id);
+  }
+
   async function handleSaveBigFive(value: BigFiveValue) {
     setSaveFailed(false);
 
@@ -891,7 +906,10 @@ export function Dashboard() {
         />
       ) : null}
       {modal === "signIn" ? (
-        <SignInModal onClose={() => setModal("none")} />
+        <SignInModal
+          onClose={() => setModal("none")}
+          onSignedIn={() => void handleSignedIn()}
+        />
       ) : null}
     </main>
   );

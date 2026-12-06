@@ -36,7 +36,7 @@ export function Modal({ title, onClose, children }: ModalProps) {
     <dialog
       ref={ref}
       aria-labelledby="modal-title"
-      className="modal m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto bg-transparent p-0 text-ink md:m-auto md:h-auto md:max-h-[calc(100dvh-2rem)] md:w-[min(92vw,520px)]"
+      className="modal m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto bg-transparent p-0 text-ink md:m-auto md:h-fit md:max-h-[calc(100dvh-2rem)] md:w-[min(92vw,520px)]"
       onClick={(e) => {
         if (e.target === e.currentTarget) ref.current?.close();
       }}
