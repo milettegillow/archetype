@@ -53,12 +53,17 @@ export function Tube({ label, value = null }: TubeProps) {
         <figcaption className="text-ink">{label}</figcaption>
       </figure>
 
-      {/* Under 768px: one row per trait, label, tube, value. */}
-      <figure className="flex w-full items-center gap-3 md:hidden">
-        <figcaption className="w-[40%] shrink-0 text-ink">{label}</figcaption>
+      {/* Under 768px: label and value on one line, the tube full width below. */}
+      <figure className="flex w-full flex-col gap-[6px] md:hidden">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="min-w-0 text-ink">{label}</span>
+          <span className="shrink-0 font-display text-[16px] font-medium leading-none text-bronze">
+            {reading}
+          </span>
+        </div>
         <div
           aria-hidden
-          className="well relative h-[18px] min-w-0 flex-1 overflow-hidden rounded-full"
+          className="well relative h-[14px] w-full overflow-hidden rounded-full"
           style={{ boxShadow: "inset 0 0 8px rgb(0 0 0 / 0.8)" }}
         >
           {value !== null ? (
@@ -68,11 +73,8 @@ export function Tube({ label, value = null }: TubeProps) {
               style={{ width: `${fraction * 100}%`, background: RIVET }}
             />
           ) : null}
-          <span className="absolute top-[3px] right-3 left-3 h-[3px] rounded-full bg-white/[0.06]" />
+          <span className="absolute top-[2px] right-3 left-3 h-[2px] rounded-full bg-white/[0.06]" />
         </div>
-        <span className="w-[3.25rem] shrink-0 text-right font-display text-[16px] font-medium leading-none text-bronze">
-          {reading}
-        </span>
       </figure>
     </>
   );

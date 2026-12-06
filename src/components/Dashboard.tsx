@@ -464,7 +464,7 @@ export function Dashboard() {
   const takeTest = (
     <a
       key="take"
-      className="btn"
+      className="btn max-md:order-first max-md:col-span-2"
       href="https://bigfive-test.com"
       target="_blank"
       rel="noopener noreferrer"
@@ -476,14 +476,19 @@ export function Dashboard() {
     <button
       key="upload"
       type="button"
-      className="btn"
+      className="btn max-md:order-1"
       onClick={() => openUpload("big_five")}
     >
       Upload a result
     </button>
   );
   const typeIt = (
-    <button key="type" type="button" className="btn" onClick={openBigFive}>
+    <button
+      key="type"
+      type="button"
+      className="btn max-md:order-2"
+      onClick={openBigFive}
+    >
       {bigFiveFilled ? "Edit" : "Type it in"}
     </button>
   );
@@ -548,7 +553,7 @@ export function Dashboard() {
           settled={bigFiveFilled}
           className="lg:col-span-2"
         >
-          <div className="flex flex-wrap justify-around gap-x-4 gap-y-6 max-md:flex-col max-md:gap-[10px]">
+          <div className="flex flex-wrap justify-around gap-x-4 gap-y-6 max-md:flex-col max-md:gap-[14px]">
             {BIG_FIVE_TRAITS.map(({ key, label }) => (
               <Tube
                 key={key}
@@ -558,7 +563,7 @@ export function Dashboard() {
             ))}
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-3 max-md:gap-2 max-md:[&>*]:min-h-11">
+          <div className="mt-4 flex flex-wrap items-center gap-3 max-md:grid max-md:grid-cols-2 max-md:gap-[10px] max-md:[&>*]:min-h-11">
             {bigFiveFilled
               ? [typeIt, upload, takeTest]
               : [takeTest, upload, typeIt]}
@@ -567,9 +572,9 @@ export function Dashboard() {
           <div
             role="group"
             aria-labelledby="other-tests-label"
-            className="mt-[14px] flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-bronze-deep pt-[14px]"
+            className="mt-[14px] flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-bronze-deep pt-[14px] max-md:grid max-md:grid-cols-2 max-md:gap-x-3 max-md:gap-y-1"
           >
-            <span id="other-tests-label" className="text-ink max-md:basis-full">
+            <span id="other-tests-label" className="text-ink max-md:col-span-2">
               Other tests
             </span>
             {[
@@ -587,7 +592,7 @@ export function Dashboard() {
               <button
                 key={key}
                 type="button"
-                className="test-btn"
+                className="test-btn max-md:h-10 max-md:min-w-0 max-md:justify-start"
                 onClick={() => openUpload(key as TestId)}
                 aria-label={result ? `${name}: ${result}` : name}
               >
@@ -598,7 +603,11 @@ export function Dashboard() {
                 <span className="test-btn-name">{result ?? name}</span>
               </button>
             ))}
-            <button type="button" className="test-btn" onClick={openAskAi}>
+            <button
+              type="button"
+              className="test-btn max-md:h-10 max-md:min-w-0 max-md:justify-start"
+              onClick={openAskAi}
+            >
               <span
                 aria-hidden
                 className={`socket ${llmImport ? "socket-lit" : ""}`}
@@ -608,7 +617,12 @@ export function Dashboard() {
           </div>
         </Panel>
 
-        <Panel title="Colour pie" active settled={Boolean(colourPie)}>
+        <Panel
+          title="Colour pie"
+          active
+          settled={Boolean(colourPie)}
+          className="max-md:order-first"
+        >
           <div className="flex flex-col items-center gap-3 text-center max-md:[&_svg]:h-[150px] max-md:[&_svg]:w-[150px]">
             {colourPie ? (
               <div className="flex flex-col items-center gap-3 text-center">
