@@ -4,6 +4,10 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { saveBigFive } from "@/app/actions";
 import { AskAiModal } from "@/components/AskAiModal";
+import {
+  ReadConfirmModal,
+  type ReadInput,
+} from "@/components/ReadConfirmModal";
 import { BigFiveModal } from "@/components/BigFiveModal";
 import { readLlmImport } from "@/lib/llm-import";
 import { ColourPieFlow } from "@/components/ColourPieFlow";
@@ -108,7 +112,8 @@ function readingValue(id: string, d: Derived): unknown {
 }
 
 type Account = { id: string; email: string | null } | null;
-type OpenModal = "none" | "bigFive" | "signIn" | "upload" | "askAi";
+type OpenModal =
+  "none" | "bigFive" | "signIn" | "upload" | "askAi" | "confirmRead";
 
 export function Dashboard() {
   const [account, setAccount] = useState<Account>(null);
@@ -144,6 +149,8 @@ export function Dashboard() {
   >(null);
   const [openMatch, setOpenMatch] = useState<MatchResultsData | null>(null);
   const handledUserId = useRef<string | null>(null);
+  /** Set when "Add" in the reading confirmation opens another modal. */
+  const addedFromConfirm = useRef({ active: false, saved: false });
 
   const refreshResults = useCallback(async (userId: string) => {
     const supabase = createClient();
@@ -326,6 +333,16 @@ export function Dashboard() {
     await createClient().auth.signOut();
   }
 
+  /**
+   * Closes the upload or Ask your AI modal. If it was opened from the reading
+   * confirmation and something was saved, go back to the confirmation.
+   */
+  function closeAddedModal() {
+    const { active, saved } = addedFromConfirm.current;
+    addedFromConfirm.current = { active: false, saved: false };
+    setModal(active && saved ? "confirmRead" : "none");
+  }
+
   async function readTheRest() {
     if (!account) return;
     setDeriving(true);
@@ -446,8 +463,8 @@ export function Dashboard() {
   const deriveLabel = deriving
     ? "Reading…"
     : stale
-      ? "Read again"
-      : "Read the rest";
+      ? "Read me again"
+      : "Read my personality";
 
   const spiritPicks = [
     { label: "Animal", system: "animal" as const, result: derived.animal },
@@ -525,6 +542,44 @@ export function Dashboard() {
             ),
           }
         : (drawer?.target ?? null);
+
+  // What the reading will use, for the confirmation step.
+  const addFromConfirm = (open: () => void) => () => {
+    addedFromConfirm.current = { active: true, saved: false };
+    open();
+  };
+  const readInputs: ReadInput[] = [
+    {
+      key: "big_five",
+      name: "Big Five",
+      saved: bigFive
+        ? BIG_FIVE_TRAITS.map(({ key }) => Math.round(bigFive[key])).join(" · ")
+        : null,
+    },
+    {
+      key: "colour_pie",
+      name: "Colour pie",
+      saved: colourPie ? colourList(colourPie.colours) : null,
+    },
+    ...OTHER_TESTS.map(({ system, name }) => ({
+      key: system,
+      name,
+      saved: otherResults.known[system] ?? null,
+      onAdd: addFromConfirm(() => openUpload(system)),
+    })),
+    {
+      key: "other",
+      name: "Other",
+      saved: otherResults.other?.name ?? null,
+      onAdd: addFromConfirm(() => openUpload("other")),
+    },
+    {
+      key: "llm_import",
+      name: "Ask your AI",
+      saved: llmImport ? "Saved" : null,
+      onAdd: addFromConfirm(() => setModal("askAi")),
+    },
+  ];
 
   return (
     <main className="mx-auto flex w-full max-w-[1344px] flex-col gap-3 p-3 md:gap-4 md:p-6">
@@ -747,7 +802,7 @@ export function Dashboard() {
                 type="button"
                 className="btn"
                 disabled={deriving}
-                onClick={readTheRest}
+                onClick={() => setModal("confirmRead")}
               >
                 {deriveLabel}
               </button>
@@ -897,15 +952,31 @@ export function Dashboard() {
       {modal === "askAi" && account ? (
         <AskAiModal
           saved={llmImport}
-          onSaved={() => void refreshResults(account.id)}
-          onClose={() => setModal("none")}
+          onSaved={() => {
+            addedFromConfirm.current.saved = true;
+            void refreshResults(account.id);
+          }}
+          onClose={closeAddedModal}
         />
       ) : null}
       {modal === "upload" && account ? (
         <UploadModal
           test={uploadTest}
           userId={account.id}
-          onSaved={() => void refreshResults(account.id)}
+          onSaved={() => {
+            addedFromConfirm.current.saved = true;
+            void refreshResults(account.id);
+          }}
+          onClose={closeAddedModal}
+        />
+      ) : null}
+      {modal === "confirmRead" ? (
+        <ReadConfirmModal
+          inputs={readInputs}
+          onRead={() => {
+            setModal("none");
+            void readTheRest();
+          }}
           onClose={() => setModal("none")}
         />
       ) : null}

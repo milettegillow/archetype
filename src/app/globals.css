@@ -1062,3 +1062,13 @@ h3 {
   outline: 3px solid #e0ac68;
   outline-offset: 1px;
 }
+
+/* The main action in a modal. */
+.btn-primary {
+  border-color: #e0ac68;
+  background: linear-gradient(#4a3522, #33251a);
+}
+
+.btn-primary:hover {
+  background: linear-gradient(#56402a, #3b2a1d);
+}
