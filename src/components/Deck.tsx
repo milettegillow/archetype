@@ -1,5 +1,6 @@
 "use client";
 
+import { isTileSystem, ResultTile } from "@/components/ResultTile";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ColourDial, Tube } from "@/components/instruments";
@@ -30,6 +31,9 @@ function ResultSlide({ r }: { r: DeckResult }) {
   return (
     <Slide label={r.title}>
       <Heading>{r.title}</Heading>
+      {isTileSystem(r.system) ? (
+        <ResultTile system={r.system} value={r.value} className="deck-tile" />
+      ) : null}
       <p className="deck-result">{r.result}</p>
       {r.secondary ? <p className="deck-sub">{r.secondary}</p> : null}
       {r.line ? <p className="deck-line">{r.line}</p> : null}

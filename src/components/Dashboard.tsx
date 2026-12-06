@@ -20,11 +20,11 @@ import { OUT_OF_STEAM } from "@/lib/display";
 import {
   Bulb,
   ColourDial,
-  Gauge,
   LeverToggle,
   Porthole,
+  Reading,
   Tube,
-  type GaugeReading,
+  type ReadingText,
 } from "@/components/instruments";
 import { BIG_FIVE_TRAITS, readBigFive, type BigFiveValue } from "@/lib/bigFive";
 import {
@@ -35,11 +35,7 @@ import {
 } from "@/lib/otherTests";
 import { clearPending, readPending, writePending } from "@/lib/pending";
 import {
-  ALIGNMENTS,
-  ELEMENTS,
   EMPTY_DERIVED,
-  HOUSES,
-  TEMPERAMENTS,
   alignmentLabel,
   capitalise,
   readDerived,
@@ -75,39 +71,24 @@ type ResultRow = {
 type InputTimes = { bigFive: string | null; colourPie: string | null };
 const NO_INPUTS: InputTimes = { bigFive: null, colourPie: null };
 
-function gaugeReading(id: string, d: Derived): GaugeReading | null {
+function readingText(id: string, d: Derived): ReadingText | null {
   switch (id) {
     case "house":
       return d.house
-        ? {
-            index: HOUSES.indexOf(d.house.primary),
-            count: HOUSES.length,
-            result: d.house.primary,
-            secondary: d.house.secondary,
-          }
+        ? { result: d.house.primary, secondary: d.house.secondary }
         : null;
     case "element":
       return d.element
         ? {
-            index: ELEMENTS.indexOf(d.element.primary),
-            count: ELEMENTS.length,
             result: capitalise(d.element.primary),
             secondary: capitalise(d.element.secondary),
           }
         : null;
-    case "alignment": {
-      const a = d.alignment;
-      if (!a) return null;
-      const index = ALIGNMENTS.findIndex(
-        (x) => x.order === a.order && x.moral === a.moral,
-      );
-      return { index, count: ALIGNMENTS.length, result: alignmentLabel(a) };
-    }
+    case "alignment":
+      return d.alignment ? { result: alignmentLabel(d.alignment) } : null;
     case "temperament":
       return d.temperament
         ? {
-            index: TEMPERAMENTS.indexOf(d.temperament.primary),
-            count: TEMPERAMENTS.length,
             result: capitalise(d.temperament.primary),
             secondary: capitalise(d.temperament.secondary),
           }
@@ -115,6 +96,15 @@ function gaugeReading(id: string, d: Derived): GaugeReading | null {
     default:
       return null;
   }
+}
+
+function readingValue(id: string, d: Derived): unknown {
+  return id === "house" ||
+    id === "element" ||
+    id === "alignment" ||
+    id === "temperament"
+    ? d[id]
+    : null;
 }
 
 type Account = { id: string; email: string | null } | null;
@@ -705,20 +695,21 @@ export function Dashboard() {
         >
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
             {DERIVED_SYSTEMS.map((system, i) => {
-              const reading = gaugeReading(system.id, derived);
+              const text = readingText(system.id, derived);
               return (
                 <div key={system.id} className="relative">
-                  <Gauge
+                  <Reading
                     name={system.name}
-                    reading={reading}
+                    system={system.id}
+                    value={readingValue(system.id, derived)}
+                    text={text}
                     delay={i * 200}
-                    wobble={deriving}
                   />
-                  {reading ? (
+                  {text ? (
                     <button
                       type="button"
                       className="hit-area"
-                      aria-label={`${system.name}: ${reading.result}`}
+                      aria-label={`${system.name}: ${text.result}`}
                       onClick={() => openSystem(system.id as ArguableSystem)}
                     />
                   ) : null}

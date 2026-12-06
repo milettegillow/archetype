@@ -242,24 +242,7 @@ h3 {
   background: #c08c52;
 }
 
-/* Readings: gauges, portholes and bulbs ----------------------------------- */
-
-.gauge-needle {
-  transition: transform 1000ms cubic-bezier(0.34, 1.45, 0.64, 1);
-}
-
-.gauge-wobble {
-  animation: gauge-wobble 260ms ease-in-out infinite alternate;
-}
-
-@keyframes gauge-wobble {
-  from {
-    transform: rotate(-3deg);
-  }
-  to {
-    transform: rotate(3deg);
-  }
-}
+/* Readings: portholes and bulbs ------------------------------------------- */
 
 .porthole {
   background: radial-gradient(circle at 35% 30%, #1d1610, #120d09 70%);
@@ -295,13 +278,9 @@ h3 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .gauge-needle,
   .porthole,
   .bulb {
     transition: none;
-  }
-  .gauge-wobble {
-    animation: none;
   }
 }
 
@@ -819,5 +798,163 @@ h3 {
 
   .lever-knob[data-pulled] {
     transform: translateX(30px);
+  }
+}
+
+/* Result tiles: primary and secondary split by an offset diagonal ---------- */
+
+.result-tile {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  border: 3px solid #8f6435;
+  border-radius: 8px;
+  background: #120d09;
+}
+
+.result-tile-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  box-shadow:
+    inset 0 0 0 2px #1a120c,
+    inset 0 0 0 3px #5c4024;
+  pointer-events: none;
+}
+
+.result-tile-primary,
+.result-tile-secondary {
+  position: absolute;
+  inset: 0;
+}
+
+.result-tile-primary {
+  clip-path: polygon(0 0, 100% 0, 100% 22%, 22% 100%, 0 100%);
+}
+
+.result-tile-secondary {
+  clip-path: polygon(22% 100%, 100% 100%, 100% 22%);
+}
+
+/* Centred in the primary area (its centroid is near 39%, 39%). */
+.result-tile-icon-primary {
+  position: absolute;
+  top: 15%;
+  left: 15%;
+  width: 46%;
+  height: 46%;
+}
+
+/* Centred in the secondary triangle (its centroid is at 74%, 74%). */
+.result-tile-icon-secondary {
+  position: absolute;
+  top: 63%;
+  left: 63%;
+  width: 22%;
+  height: 22%;
+}
+
+.result-tile-diagonal {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.result-tile-diagonal[data-empty] {
+  opacity: 0.18;
+}
+
+.result-tile-cells {
+  position: absolute;
+  inset: 9%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 7%;
+}
+
+.result-tile-cell {
+  position: relative;
+  border-radius: 2px;
+  background: #2a1f15;
+}
+
+.result-tile-cell-lit {
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background: #e0ac68;
+  box-shadow: 0 0 8px rgb(224 172 104 / 0.45);
+}
+
+/* The wipes. Resting state is fully shown, so print and reduced motion skip them. */
+
+.tile-wipe-primary,
+.tile-wipe-secondary {
+  -webkit-mask-size: 300% 300%;
+  mask-size: 300% 300%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+.tile-wipe-primary {
+  -webkit-mask-image: linear-gradient(135deg, #000 50%, transparent 50%);
+  mask-image: linear-gradient(135deg, #000 50%, transparent 50%);
+  -webkit-mask-position: 0 0;
+  mask-position: 0 0;
+  animation: tile-wipe-primary 350ms ease-out var(--tile-delay, 0ms) both;
+}
+
+.tile-wipe-secondary {
+  -webkit-mask-image: linear-gradient(-45deg, #000 50%, transparent 50%);
+  mask-image: linear-gradient(-45deg, #000 50%, transparent 50%);
+  -webkit-mask-position: 100% 100%;
+  mask-position: 100% 100%;
+  animation: tile-wipe-secondary 350ms ease-out
+    calc(var(--tile-delay, 0ms) + 250ms) both;
+}
+
+@keyframes tile-wipe-primary {
+  from {
+    -webkit-mask-position: 100% 100%;
+    mask-position: 100% 100%;
+  }
+  to {
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
+  }
+}
+
+@keyframes tile-wipe-secondary {
+  from {
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
+  }
+  to {
+    -webkit-mask-position: 100% 100%;
+    mask-position: 100% 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile-wipe-primary,
+  .tile-wipe-secondary {
+    animation: none;
+  }
+}
+
+/* Larger tiles on the deck's house, element, alignment and temperament slides. */
+.deck-tile {
+  width: 140px;
+  height: 140px;
+  border-width: 4px;
+  border-radius: 12px;
+}
+
+@media (min-width: 768px), print {
+  .deck-tile {
+    width: clamp(150px, 13vw, 220px);
+    height: clamp(150px, 13vw, 220px);
   }
 }

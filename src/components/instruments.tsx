@@ -3,6 +3,7 @@
 import { useState, type CSSProperties } from "react";
 import { formatPercent } from "@/lib/bigFive";
 import { glowOpacity } from "@/lib/colour-pie-score";
+import { ResultTile, type TileSystem } from "@/components/ResultTile";
 import {
   COLOUR_HEX,
   COLOUR_NAMES,
@@ -213,123 +214,47 @@ export function ColourDial({
   );
 }
 
-/* Round gauge ----------------------------------------------------------------- */
+/* Reading: a result tile with its name, result and secondary ---------------- */
 
-const GAUGE_START = 135; // SVG degrees, clockwise from the positive x axis: bottom left
-const GAUGE_SWEEP = 270;
-
-export type GaugeReading = {
-  /** Position of the result among the system's options. */
-  index: number;
-  count: number;
+export type ReadingText = {
   result: string;
   secondary?: string | null;
 };
 
-type GaugeProps = {
+type ReadingProps = {
   name: string;
-  reading?: GaugeReading | null;
-  /** Stagger before the needle swings, in ms. */
+  system: TileSystem;
+  /** The stored value, or null while waiting. */
+  value: unknown;
+  text: ReadingText | null;
+  /** Stagger before the tile wipes in, in ms. */
   delay?: number;
-  /** Twitch the needle while a reading is in progress. */
-  wobble?: boolean;
 };
 
-export function Gauge({
+export function Reading({
   name,
-  reading = null,
+  system,
+  value,
+  text,
   delay = 0,
-  wobble = false,
-}: GaugeProps) {
-  const size = 170;
-  const c = size / 2;
-  const ticks = Array.from(
-    { length: 11 },
-    (_, i) => GAUGE_START + (GAUGE_SWEEP / 10) * i,
-  );
-  const needleLength = 56;
-  const rad = (GAUGE_START * Math.PI) / 180;
-  // Options are spread evenly, each in the middle of its own slice of the arc.
-  const swing = reading
-    ? (GAUGE_SWEEP * (reading.index + 0.5)) / reading.count
-    : 0;
-
+}: ReadingProps) {
   return (
     <figure className="flex flex-col items-center gap-1 text-center">
-      <svg
-        viewBox={`0 0 ${size} ${size}`}
-        width={80}
-        height={80}
-        className="max-md:h-[72px] max-md:w-[72px]"
-        role="img"
-        aria-label={
-          reading
-            ? `${name} gauge: ${reading.result}`
-            : `${name} gauge, at rest`
-        }
-      >
-        <circle cx={c} cy={c} r={80} fill={EDGE} />
-        <circle
-          cx={c}
-          cy={c}
-          r={74}
-          fill={WELL}
-          stroke="#1a120c"
-          strokeWidth={3}
-        />
-        {ticks.map((deg, i) => {
-          const r = (deg * Math.PI) / 180;
-          const outer = 64;
-          const inner = i % 5 === 0 ? 52 : 57;
-          return (
-            <line
-              key={deg}
-              x1={r2(c + outer * Math.cos(r))}
-              y1={r2(c + outer * Math.sin(r))}
-              x2={r2(c + inner * Math.cos(r))}
-              y2={r2(c + inner * Math.sin(r))}
-              stroke={EDGE}
-              strokeWidth={i % 5 === 0 ? 2.5 : 1.5}
-              strokeLinecap="round"
-            />
-          );
-        })}
-        <g
-          className="gauge-needle"
-          style={{
-            transformOrigin: `${c}px ${c}px`,
-            transform: `rotate(${swing}deg)`,
-            transitionDelay: `${delay}ms`,
-          }}
-        >
-          <g
-            className={wobble ? "gauge-wobble" : undefined}
-            style={{ transformOrigin: `${c}px ${c}px` }}
-          >
-            <line
-              x1={c}
-              y1={c}
-              x2={r2(c + needleLength * Math.cos(rad))}
-              y2={r2(c + needleLength * Math.sin(rad))}
-              stroke={BRONZE}
-              strokeWidth={3}
-              strokeLinecap="round"
-            />
-          </g>
-        </g>
-        <circle cx={c} cy={c} r={8} fill={RIVET} />
-      </svg>
+      <ResultTile
+        system={system}
+        value={text ? value : null}
+        delay={delay}
+        className="h-20 w-20 max-md:h-[72px] max-md:w-[72px]"
+      />
       <figcaption className="flex flex-col items-center">
         <h3 className="text-[18px] text-ink">{name}</h3>
-        {reading ? (
+        {text ? (
           <>
             <p className="font-display text-[20px] leading-tight font-medium text-bronze">
-              {reading.result}
+              {text.result}
             </p>
-            {reading.secondary ? (
-              <p className="leading-snug text-ink">
-                {reading.secondary} second
-              </p>
+            {text.secondary ? (
+              <p className="leading-snug text-ink">{text.secondary} second</p>
             ) : null}
           </>
         ) : (

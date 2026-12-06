@@ -1,5 +1,6 @@
 "use client";
 
+import { isTileSystem, ResultTile } from "@/components/ResultTile";
 import { COLOUR_NAMES, COLOURS } from "@/lib/colour-pie-bank";
 import { validateColourPie } from "@/lib/schemas";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -225,11 +226,16 @@ function SystemDetail({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <p className="font-display text-[36px] leading-tight font-medium text-bronze">
-          {resultLabel(system, value)}
-        </p>
-        {secondary ? <p>{secondary}</p> : null}
+      <div className="flex items-center gap-4">
+        {isTileSystem(system) ? (
+          <ResultTile system={system} value={value} className="h-24 w-24" />
+        ) : null}
+        <div className="flex min-w-0 flex-col gap-1">
+          <p className="font-display text-[36px] leading-tight font-medium text-bronze">
+            {resultLabel(system, value)}
+          </p>
+          {secondary ? <p>{secondary}</p> : null}
+        </div>
       </div>
       {reasons ? (
         reasons.map((r) => <p key={r.colour}>{r.line}</p>)

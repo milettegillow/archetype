@@ -30,6 +30,9 @@ export function isShortVersionStale(
 }
 
 export type DeckResult = {
+  system: ArguableSystem;
+  /** The stored value, for drawing the result tile. */
+  value: unknown;
   title: string;
   result: string;
   secondary: string | null;
@@ -113,6 +116,8 @@ export function buildDeck({
     if (!label) return [];
     return [
       {
+        system,
+        value: row.value,
         title,
         result: label,
         secondary: secondaryLabel(system, row.value),
