@@ -134,8 +134,8 @@ export function SignInModal({
           }}
         >
           <p>
-            We sent it to {email.trim()}. If it&apos;s not there, check your junk
-            folder.
+            We sent it to {email.trim()}. If it&apos;s not there, check your
+            junk folder.
           </p>
           <label htmlFor="signin-code" className="sr-only">
             Code
