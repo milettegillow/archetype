@@ -1,3 +1,5 @@
+import { shortOther, shortResult } from "@/lib/test-scores";
+
 export const OTHER_TESTS = [
   { system: "mbti", name: "MBTI" },
   { system: "enneagram", name: "Enneagram" },
@@ -7,13 +9,21 @@ export const OTHER_TESTS = [
 
 export type OtherTestSystem = (typeof OTHER_TESTS)[number]["system"];
 
-/** Saved results keyed by test system, plus the most recent "other:" test. */
+/**
+ * Saved results keyed by test system, as short results ("ENTP", "8, 5"), with
+ * the stored values for the drawer; plus the most recent "other:" test.
+ */
 export type OtherResults = {
   known: Partial<Record<OtherTestSystem, string>>;
-  other: { name: string; updatedAt: string } | null;
+  values: Partial<Record<OtherTestSystem, unknown>>;
+  other: { name: string; result: string | null; updatedAt: string } | null;
 };
 
-export const EMPTY_OTHER_RESULTS: OtherResults = { known: {}, other: null };
+export const EMPTY_OTHER_RESULTS: OtherResults = {
+  known: {},
+  values: {},
+  other: null,
+};
 
 const RESULT_FIELDS = ["result", "type", "code", "label", "name", "value"];
 
@@ -45,17 +55,22 @@ function otherTestName(system: string, value: unknown): string {
 type Row = { system: string; value: unknown; updated_at?: string | null };
 
 export function collectOtherResults(rows: Row[]): OtherResults {
-  const results: OtherResults = { known: {}, other: null };
+  const results: OtherResults = { known: {}, values: {}, other: null };
   for (const row of rows) {
     const known = OTHER_TESTS.find((t) => t.system === row.system);
     if (known) {
-      const summary = summariseResult(row.value);
-      if (summary) results.known[known.system] = summary;
+      const summary = shortResult(known.system, row.value);
+      if (summary) {
+        results.known[known.system] = summary;
+        results.values[known.system] = row.value;
+      }
     } else if (row.system.startsWith("other:")) {
       const updatedAt = row.updated_at ?? "";
       if (!results.other || updatedAt > results.other.updatedAt) {
+        const result = summariseResult(row.value);
         results.other = {
           name: otherTestName(row.system, row.value),
+          result: result ? shortOther(result) : null,
           updatedAt,
         };
       }

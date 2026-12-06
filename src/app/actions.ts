@@ -6,6 +6,11 @@ import { parseBigFiveInput, type BigFiveValue } from "@/lib/bigFive";
 import { readMessages } from "@/lib/chat";
 import { cleanExtraction } from "@/lib/extraction";
 import { isArguableSystem, validateSystemValue } from "@/lib/schemas";
+import {
+  cleanDetails,
+  isScoredTest,
+  shortFromDetails,
+} from "@/lib/test-scores";
 import { slugify, type OtherTestId } from "@/lib/tests";
 
 export type SaveResult =
@@ -103,8 +108,9 @@ export async function saveBigFive(
 
 /**
  * Saves a result for MBTI, Enneagram, DISC, Anatomy of Love or another test.
- * Typed results store { result } (or { name, result } for another test);
- * uploads also keep the test's name and the detail read from the file.
+ * The four known tests store { result, details }, where details has the same
+ * shape as the upload extraction; another test stores { name, result }.
+ * Uploads also keep the test's name as read from the file.
  */
 export async function saveTestResult(input: unknown): Promise<SaveTestResult> {
   if (!input || typeof input !== "object")
@@ -114,9 +120,6 @@ export async function saveTestResult(input: unknown): Promise<SaveTestResult> {
   const test = raw.test as OtherTestId;
   if (!OTHER_TEST_IDS.includes(test)) return { ok: false, reason: "invalid" };
 
-  const result = typeof raw.result === "string" ? raw.result.trim() : "";
-  if (!result || result.length > 120) return { ok: false, reason: "invalid" };
-
   const uploadId = raw.uploadId;
   if (
     uploadId !== undefined &&
@@ -125,33 +128,31 @@ export async function saveTestResult(input: unknown): Promise<SaveTestResult> {
     return { ok: false, reason: "invalid" };
   }
 
-  let name: string | null = null;
+  let value: Record<string, unknown>;
   let system: string = test;
-  if (test === "other") {
-    name = typeof raw.name === "string" ? raw.name.trim() : "";
+  if (isScoredTest(test)) {
+    const details = cleanDetails(test, raw.details);
+    if (!details) return { ok: false, reason: "invalid" };
+    value = { result: shortFromDetails(test, details), details };
+  } else {
+    const result = typeof raw.result === "string" ? raw.result.trim() : "";
+    if (!result || result.length > 120) return { ok: false, reason: "invalid" };
+    const name = typeof raw.name === "string" ? raw.name.trim() : "";
     const slug = slugify(name);
     if (!name || name.length > 80 || !slug)
       return { ok: false, reason: "invalid" };
     system = `other:${slug}`;
+    value = { name, result };
   }
 
   const { supabase, user } = await getUserClient();
   if (!user) return { ok: false, reason: "signed_out" };
 
-  let value: Record<string, unknown> = name ? { name, result } : { result };
-
   if (uploadId) {
     const upload = await loadUpload(supabase, uploadId);
     if (!upload) return { ok: false, reason: "invalid" };
-    const e = upload.extracted;
-    if (e) {
-      const details = test === "other" ? null : e[test];
-      value = {
-        ...value,
-        ...(e.test_name ? { test_name: e.test_name } : {}),
-        ...(details ? { details } : {}),
-      };
-    }
+    if (upload.extracted?.test_name)
+      value = { ...value, test_name: upload.extracted.test_name };
   }
 
   const saved = await upsertResult(

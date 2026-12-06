@@ -73,7 +73,8 @@ export const REPORT_RESULT_SCHEMA = {
         },
         scales: {
           ...nullableScores,
-          description: "Percentages shown for each scale, keyed by scale name.",
+          description:
+            "Percentages shown for each scale, keyed by Mind, Energy, Nature, Tactics or Identity.",
         },
       },
       required: ["type", "scales"],
@@ -88,7 +89,8 @@ export const REPORT_RESULT_SCHEMA = {
         },
         scores: {
           ...nullableScores,
-          description: 'Scores keyed by type number, e.g. {"1": 12}.',
+          description:
+            'Scores as percentages, keyed by type number, e.g. {"1": 12}. Convert to percentages if shown another way.',
         },
       },
       required: ["type", "wing", "scores"],
@@ -101,7 +103,11 @@ export const REPORT_RESULT_SCHEMA = {
           type: ["string", "null"],
           description: "One letter, or null if not shown.",
         },
-        scores: nullableScores,
+        scores: {
+          ...nullableScores,
+          description:
+            "Scores as percentages, keyed by D, I, S and C. Convert to percentages if shown another way.",
+        },
       },
       required: ["primary", "secondary", "scores"],
     },
@@ -115,7 +121,8 @@ export const REPORT_RESULT_SCHEMA = {
         secondary: { type: ["string", "null"] },
         scores: {
           ...nullableScores,
-          description: "Scores for Explorer, Builder, Director and Negotiator.",
+          description:
+            "Scores as percentages, keyed by Explorer, Builder, Director and Negotiator. The test reports them out of 42: convert those to percentages.",
         },
       },
       required: ["primary", "secondary", "scores"],

@@ -13,6 +13,7 @@ import { readLlmImport } from "@/lib/llm-import";
 import { ColourPieFlow } from "@/components/ColourPieFlow";
 import { Panel } from "@/components/Panel";
 import { SignInModal } from "@/components/SignInModal";
+import { testLabel, type ScoredTest } from "@/lib/test-scores";
 import { ResultDrawer, type DrawerTarget } from "@/components/ResultDrawer";
 import { MatchResults } from "@/components/MatchResults";
 import { UploadModal } from "@/components/UploadModal";
@@ -149,8 +150,11 @@ export function Dashboard() {
   >(null);
   const [openMatch, setOpenMatch] = useState<MatchResultsData | null>(null);
   const handledUserId = useRef<string | null>(null);
-  /** Set when "Add" in the reading confirmation opens another modal. */
+  /** Set when the header's "Sign in" opened the sign-in modal. */
   const [signInReturning, setSignInReturning] = useState(false);
+  /** Set when "Edit" in a test drawer opened the upload modal. */
+  const [uploadEditing, setUploadEditing] = useState(false);
+  /** Set when "Add" in the reading confirmation opens another modal. */
   const addedFromConfirm = useRef({ active: false, saved: false });
 
   const refreshResults = useCallback(async (userId: string) => {
@@ -420,6 +424,7 @@ export function Dashboard() {
 
   function openUpload(test: TestId) {
     setUploadTest(test);
+    setUploadEditing(false);
     if (!account) {
       writePending({ system: "open_upload", test });
       setSignInReturning(false);
@@ -437,6 +442,13 @@ export function Dashboard() {
       return;
     }
     setModal("askAi");
+  }
+
+  function openTestDrawer(test: ScoredTest) {
+    setDrawer({
+      target: { kind: "test", test, value: null },
+      autoMessage: null,
+    });
   }
 
   function openBigFiveDrawer() {
@@ -531,6 +543,8 @@ export function Dashboard() {
     Date.parse(bigFiveRow.updated_at) > Date.parse(colourPieRow.updated_at),
   );
 
+  const drawerTest = drawer?.target.kind === "test" ? drawer.target.test : null;
+
   // Keep an open drawer showing the latest saved result.
   const drawerTarget: DrawerTarget | null =
     drawer?.target.kind === "system" && resultRows[drawer.target.system]
@@ -553,7 +567,34 @@ export function Dashboard() {
               </div>
             ),
           }
-        : (drawer?.target ?? null);
+        : drawer?.target.kind === "test" && drawerTest
+          ? {
+              ...drawer.target,
+              value: otherResults.values[drawer.target.test] ?? null,
+              actions: (
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      setUploadTest(drawerTest);
+                      setUploadEditing(true);
+                      setModal("upload");
+                    }}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => openUpload(drawerTest)}
+                  >
+                    Upload a result
+                  </button>
+                </div>
+              ),
+            }
+          : (drawer?.target ?? null);
 
   // What the reading will use, for the confirmation step.
   const addFromConfirm = (open: () => void) => () => {
@@ -673,29 +714,40 @@ export function Dashboard() {
               Other tests
             </span>
             {[
-              ...OTHER_TESTS.map(({ system, name }) => ({
-                key: system,
-                name,
-                result: otherResults.known[system] ?? null,
-              })),
+              ...OTHER_TESTS.map(({ system, name }) => {
+                const short = otherResults.known[system] ?? null;
+                return {
+                  key: system,
+                  saved: Boolean(short),
+                  label: testLabel(name, short, system === "anatomy_of_love"),
+                  onClick: () =>
+                    short ? openTestDrawer(system) : openUpload(system),
+                };
+              }),
               {
                 key: "other",
-                name: "Other",
-                result: otherResults.other?.name ?? null,
+                saved: Boolean(otherResults.other),
+                label: otherResults.other
+                  ? testLabel(
+                      otherResults.other.name,
+                      otherResults.other.result,
+                      true,
+                    )
+                  : "Other",
+                onClick: () => openUpload("other"),
               },
-            ].map(({ key, name, result }) => (
+            ].map(({ key, saved, label, onClick }) => (
               <button
                 key={key}
                 type="button"
                 className="test-btn max-md:h-10 max-md:min-w-0 max-md:justify-start"
-                onClick={() => openUpload(key as TestId)}
-                aria-label={result ? `${name}: ${result}` : name}
+                onClick={onClick}
               >
                 <span
                   aria-hidden
-                  className={`socket ${result ? "socket-lit" : ""}`}
+                  className={`socket ${saved ? "socket-lit" : ""}`}
                 />
-                <span className="test-btn-name">{result ?? name}</span>
+                <span className="test-btn-name">{label}</span>
               </button>
             ))}
             <button
@@ -954,7 +1006,9 @@ export function Dashboard() {
               ? `trait-${drawerTarget.trait.name}`
               : drawerTarget.kind === "big_five"
                 ? "big_five"
-                : drawerTarget.system
+                : drawerTarget.kind === "test"
+                  ? `test-${drawerTarget.test}`
+                  : drawerTarget.system
           }
           target={drawerTarget}
           userId={account?.id ?? null}
@@ -979,6 +1033,11 @@ export function Dashboard() {
         <UploadModal
           test={uploadTest}
           userId={account.id}
+          editing={
+            uploadEditing && uploadTest !== "big_five" && uploadTest !== "other"
+              ? otherResults.values[uploadTest]
+              : undefined
+          }
           onSaved={() => {
             addedFromConfirm.current.saved = true;
             void refreshResults(account.id);

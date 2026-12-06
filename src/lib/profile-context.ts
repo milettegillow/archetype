@@ -3,6 +3,7 @@ import { BIG_FIVE_TRAITS, readBigFive } from "@/lib/bigFive";
 import { COLOUR_NAMES, COLOURS } from "@/lib/colour-pie-bank";
 import { alignmentLabel, capitalise, type Trait } from "@/lib/profile";
 import { validateColourPie } from "@/lib/schemas";
+import { describeScores } from "@/lib/test-scores";
 import type { createClient } from "@/lib/supabase/server";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -90,6 +91,11 @@ function describe(row: ResultRow): string | null {
       return typeof v.breed === "string"
         ? `Spirit dog: ${v.breed}${why}`
         : null;
+    case "mbti":
+    case "enneagram":
+    case "disc":
+    case "anatomy_of_love":
+      return describeScores(row.system, row.value);
     default: {
       if (row.system.startsWith("other:")) {
         return `${String(v.name ?? row.system.slice(6))}: ${String(v.result ?? "")}`;

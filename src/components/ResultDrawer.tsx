@@ -13,6 +13,13 @@ import {
 import { BigFiveDetail, ColourPieTheory } from "@/components/Theory";
 import { SystemOptions } from "@/components/SystemOptions";
 import { SYSTEM_INTROS } from "@/lib/system-info";
+import {
+  scoreBars,
+  shortResult,
+  TEST_INTROS,
+  type ScoredTest,
+} from "@/lib/test-scores";
+import { TEST_NAMES } from "@/lib/tests";
 import type { BigFiveValue } from "@/lib/bigFive";
 import { resolveRevision } from "@/app/actions";
 import { ARGUE_MESSAGE_MAX, readMessages, type ChatMessage } from "@/lib/chat";
@@ -38,6 +45,14 @@ export type DrawerTarget =
       kind: "big_five";
       value: BigFiveValue | null;
       /** The Big Five buttons, shown when there are no scores yet. */
+      actions?: ReactNode;
+    }
+  | {
+      kind: "test";
+      test: ScoredTest;
+      /** The stored result. */
+      value: unknown;
+      /** Edit and upload buttons. */
       actions?: ReactNode;
     };
 
@@ -91,7 +106,9 @@ export function ResultDrawer({
       ? "Six defining traits"
       : target.kind === "big_five"
         ? "Big Five"
-        : SYSTEM_TITLES[target.system];
+        : target.kind === "test"
+          ? TEST_NAMES[target.test]
+          : SYSTEM_TITLES[target.system];
 
   return (
     <dialog
@@ -128,6 +145,12 @@ export function ResultDrawer({
           </div>
         ) : target.kind === "big_five" ? (
           <BigFiveDetail value={target.value} actions={target.actions} />
+        ) : target.kind === "test" ? (
+          <TestDetail
+            test={target.test}
+            value={target.value}
+            actions={target.actions}
+          />
         ) : userId ? (
           <SystemDetail
             system={target.system}
@@ -140,6 +163,50 @@ export function ResultDrawer({
         ) : null}
       </div>
     </dialog>
+  );
+}
+
+/** A saved test: its short result, what the test is, then every score. */
+function TestDetail({
+  test,
+  value,
+  actions,
+}: {
+  test: ScoredTest;
+  value: unknown;
+  actions?: ReactNode;
+}) {
+  const short = shortResult(test, value);
+  const bars = scoreBars(test, value);
+  return (
+    <div className="flex flex-col gap-4">
+      {short ? (
+        <p className="font-display text-[36px] leading-tight font-medium text-bronze">
+          {short}
+        </p>
+      ) : null}
+      <p>{TEST_INTROS[test]}</p>
+      {bars.length ? (
+        <dl className="flex flex-col gap-2">
+          {bars.map((b) => (
+            <div
+              key={b.label}
+              className="grid grid-cols-[minmax(0,9.5rem)_1fr_3rem] items-center gap-3"
+            >
+              <dt>{b.label}</dt>
+              <dd aria-hidden className="strength-track">
+                <span
+                  className="strength-fill"
+                  style={{ width: `${b.value}%` }}
+                />
+              </dd>
+              <dd className="text-right tabular-nums">{b.value}%</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {actions}
+    </div>
   );
 }
 

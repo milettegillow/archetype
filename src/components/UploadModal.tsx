@@ -5,6 +5,14 @@ import { useRef, useState, type DragEvent, type FormEvent } from "react";
 import { saveBigFive, saveTestResult } from "@/app/actions";
 import { BigFiveForm } from "@/components/BigFiveModal";
 import { Modal } from "@/components/Modal";
+import { ScoredTestForm } from "@/components/TestForms";
+import {
+  detailsFromExtraction,
+  isScoredTest,
+  readDetails,
+  type ScoredTest,
+  type TestDetails,
+} from "@/lib/test-scores";
 import type { BigFiveValue } from "@/lib/bigFive";
 import { extractedName, mainResult, type Extracted } from "@/lib/extraction";
 import { createClient } from "@/lib/supabase/client";
@@ -39,11 +47,14 @@ type Step =
   | { kind: "choose" }
   | { kind: "confirm"; uploadId: string; extracted: Extracted }
   | { kind: "mismatch"; uploadId: string; extracted: Extracted }
-  | { kind: "not_result" };
+  | { kind: "not_result" }
+  | { kind: "edit" };
 
 type Props = {
   test: TestId;
   userId: string;
+  /** Open straight on the typed form, filled in from this saved value. */
+  editing?: unknown;
   onSaved: () => void;
   onClose: () => void;
 };
@@ -52,8 +63,18 @@ function fileExtension(file: File) {
   return EXTENSIONS[file.type] ?? null;
 }
 
-export function UploadModal({ test, userId, onSaved, onClose }: Props) {
-  const [step, setStep] = useState<Step>({ kind: "choose" });
+export function UploadModal({
+  test,
+  userId,
+  editing,
+  onSaved,
+  onClose,
+}: Props) {
+  const [step, setStep] = useState<Step>(
+    editing !== undefined && isScoredTest(test)
+      ? { kind: "edit" }
+      : { kind: "choose" },
+  );
   const [file, setFile] = useState<File | null>(null);
   const [keepFile, setKeepFile] = useState(false);
   const [message, setMessage] = useState<Message>(null);
@@ -157,12 +178,23 @@ export function UploadModal({ test, userId, onSaved, onClose }: Props) {
     uploadId?: string,
   ) => run(() => saveTestResult({ test: t, result, name, uploadId }));
 
+  const saveScored = <T extends ScoredTest>(
+    t: T,
+    details: TestDetails[T],
+    uploadId?: string,
+  ) => run(() => saveTestResult({ test: t, details, uploadId }));
+
   function saveMismatch(uploadId: string, e: Extracted) {
     if (e.test_type === "big_five") {
       if (!e.big_five) return setMessage("saveFailed");
       return saveBigFiveValue(e.big_five, uploadId);
     }
     if (e.test_type === "not_a_result") return;
+    if (isScoredTest(e.test_type)) {
+      const details = detailsFromExtraction(e, e.test_type);
+      if (!details) return setMessage("saveFailed");
+      return saveScored(e.test_type, details, uploadId);
+    }
     const result = mainResult(e, e.test_type);
     if (!result) return setMessage("saveFailed");
     return saveOther(
@@ -178,7 +210,25 @@ export function UploadModal({ test, userId, onSaved, onClose }: Props) {
   ) : null;
 
   return (
-    <Modal title={uploadHeading(test)} onClose={onClose}>
+    <Modal
+      title={
+        step.kind === "edit"
+          ? `Your ${TEST_NAMES[test]} result`
+          : uploadHeading(test)
+      }
+      onClose={onClose}
+    >
+      {step.kind === "edit" && isScoredTest(test) ? (
+        <ScoredTestForm
+          test={test}
+          initial={readDetails(test, editing)}
+          busy={busy}
+          message={messageLine}
+          onSave={(details) => saveScored(test, details)}
+          secondary={{ label: "Cancel", onClick: onClose }}
+        />
+      ) : null}
+
       {step.kind === "choose" ? (
         <div className="flex flex-col gap-4">
           {test !== "big_five" && TEST_LINKS[test] ? (
@@ -244,7 +294,22 @@ export function UploadModal({ test, userId, onSaved, onClose }: Props) {
             </button>
           </div>
 
-          {test !== "big_five" ? (
+          {isScoredTest(test) ? (
+            <section
+              aria-labelledby="typed-heading"
+              className="flex flex-col gap-3 border-t border-bronze-deep pt-4"
+            >
+              <h3 id="typed-heading" className="text-ink">
+                Or type your result
+              </h3>
+              <ScoredTestForm
+                test={test}
+                initial={null}
+                busy={busy}
+                onSave={(details) => saveScored(test, details)}
+              />
+            </section>
+          ) : test === "other" ? (
             <TypedResult
               test={test}
               busy={busy}
@@ -265,9 +330,18 @@ export function UploadModal({ test, userId, onSaved, onClose }: Props) {
         />
       ) : null}
 
-      {step.kind === "confirm" &&
-      step.extracted.test_type !== "big_five" &&
-      test !== "big_five" ? (
+      {step.kind === "confirm" && isScoredTest(test) ? (
+        <ScoredTestForm
+          test={test}
+          initial={detailsFromExtraction(step.extracted, test)}
+          busy={busy}
+          message={messageLine}
+          onSave={(details) => saveScored(test, details, step.uploadId)}
+          secondary={{ label: "Try another file", onClick: reset }}
+        />
+      ) : null}
+
+      {step.kind === "confirm" && test === "other" ? (
         <ConfirmResult
           test={test}
           extracted={step.extracted}
