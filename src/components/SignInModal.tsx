@@ -8,11 +8,9 @@ import {
   type FormEvent,
 } from "react";
 import { Modal } from "@/components/Modal";
+import { cleanOtp, isValidOtp, OTP_LENGTH, OTP_MAX } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/client";
 
-/** Digits in the emailed code. Verification accepts 6 to 8 in case the project setting changes. */
-const CODE_LENGTH = 6;
-const VALID_CODE = /^\d{6,8}$/;
 const RESEND_COOLDOWN_MS = 30_000;
 const SENT_NOTICE_MS = 3_000;
 
@@ -95,7 +93,7 @@ export function SignInModal({
   }
 
   async function verify(token: string) {
-    if (verifying || !VALID_CODE.test(token)) return;
+    if (verifying || !isValidOtp(token)) return;
     setVerifying(true);
     setCodeFailed(false);
     try {
@@ -114,14 +112,15 @@ export function SignInModal({
   }
 
   function changeCode(raw: string) {
-    const next = raw.replace(/\D/g, "").slice(0, CODE_LENGTH);
+    const next = cleanOtp(raw);
     setCode(next);
     setCodeFailed(false);
-    if (next.length === CODE_LENGTH) void verify(next);
+    // Longer or shorter codes still work with the button.
+    if (next.length === OTP_LENGTH) void verify(next);
   }
 
   function pasteCode(e: ClipboardEvent<HTMLInputElement>) {
-    // Pasted codes can carry spaces, which maxLength would otherwise cut short.
+    // Pasted codes can carry spaces or dashes, which maxLength would otherwise cut short.
     e.preventDefault();
     changeCode(e.clipboardData.getData("text"));
   }
@@ -146,11 +145,11 @@ export function SignInModal({
           <input
             ref={codeInput}
             id="signin-code"
-            className="field h-14 text-center font-display text-[28px] tracking-[0.5em]"
+            className="field h-14 text-center indent-[0.3em] font-display text-[24px] tracking-[0.3em] md:indent-[0.35em] md:text-[28px] md:tracking-[0.35em]"
             inputMode="numeric"
             autoComplete="one-time-code"
             pattern="[0-9]*"
-            maxLength={CODE_LENGTH}
+            maxLength={OTP_MAX}
             autoFocus
             value={code}
             disabled={verifying}
@@ -170,7 +169,7 @@ export function SignInModal({
             <button
               type="submit"
               className="btn"
-              disabled={verifying || !VALID_CODE.test(code)}
+              disabled={verifying || !isValidOtp(code)}
             >
               Sign in
             </button>
