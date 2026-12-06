@@ -29,27 +29,52 @@ type TubeProps = {
 
 export function Tube({ label, value = null }: TubeProps) {
   const fraction = value === null ? 0 : Math.min(Math.max(value / 100, 0), 1);
+  const reading = value === null ? "–" : formatPercent(value);
   return (
-    <figure className="flex flex-col items-center gap-2">
-      <span className="font-display text-[16px] font-medium leading-none text-bronze">
-        {value === null ? "–" : formatPercent(value)}
-      </span>
-      <div
-        aria-hidden
-        className="well relative h-[120px] w-[28px] overflow-hidden rounded-full"
-        style={{ boxShadow: "inset 0 0 8px rgb(0 0 0 / 0.8)" }}
-      >
-        {value !== null ? (
-          <span
-            key={value}
-            className="tube-fill absolute inset-x-0 bottom-0"
-            style={{ height: `${fraction * 100}%`, background: RIVET }}
-          />
-        ) : null}
-        <span className="absolute left-[5px] top-3 h-[96px] w-[3px] rounded-full bg-white/[0.06]" />
-      </div>
-      <figcaption className="text-ink">{label}</figcaption>
-    </figure>
+    <>
+      <figure className="flex flex-col items-center gap-2 max-md:hidden">
+        <span className="font-display text-[16px] font-medium leading-none text-bronze">
+          {reading}
+        </span>
+        <div
+          aria-hidden
+          className="well relative h-[120px] w-[28px] overflow-hidden rounded-full"
+          style={{ boxShadow: "inset 0 0 8px rgb(0 0 0 / 0.8)" }}
+        >
+          {value !== null ? (
+            <span
+              key={value}
+              className="tube-fill absolute inset-x-0 bottom-0"
+              style={{ height: `${fraction * 100}%`, background: RIVET }}
+            />
+          ) : null}
+          <span className="absolute left-[5px] top-3 h-[96px] w-[3px] rounded-full bg-white/[0.06]" />
+        </div>
+        <figcaption className="text-ink">{label}</figcaption>
+      </figure>
+
+      {/* Under 768px: one row per trait, label, tube, value. */}
+      <figure className="flex w-full items-center gap-3 md:hidden">
+        <figcaption className="w-[40%] shrink-0 text-ink">{label}</figcaption>
+        <div
+          aria-hidden
+          className="well relative h-[18px] min-w-0 flex-1 overflow-hidden rounded-full"
+          style={{ boxShadow: "inset 0 0 8px rgb(0 0 0 / 0.8)" }}
+        >
+          {value !== null ? (
+            <span
+              key={value}
+              className="tube-fill-x absolute inset-y-0 left-0"
+              style={{ width: `${fraction * 100}%`, background: RIVET }}
+            />
+          ) : null}
+          <span className="absolute top-[3px] right-3 left-3 h-[3px] rounded-full bg-white/[0.06]" />
+        </div>
+        <span className="w-[3.25rem] shrink-0 text-right font-display text-[16px] font-medium leading-none text-bronze">
+          {reading}
+        </span>
+      </figure>
+    </>
   );
 }
 
@@ -233,6 +258,7 @@ export function Gauge({
         viewBox={`0 0 ${size} ${size}`}
         width={80}
         height={80}
+        className="max-md:h-[72px] max-md:w-[72px]"
         role="img"
         aria-label={
           reading
@@ -329,7 +355,7 @@ export function Porthole({
         data-lit={result ? "true" : undefined}
         style={{ border: `4px solid ${EDGE}` }}
       />
-      <figcaption className="flex flex-col items-center">
+      <figcaption className="flex flex-col items-center text-center">
         <span className="text-ink">{label}</span>
         {result ? (
           <span className="font-display text-[18px] leading-tight font-medium text-bronze">
@@ -353,7 +379,7 @@ export function Bulb({
   return (
     <div
       aria-hidden
-      className="bulb h-9 w-9 shrink-0 rounded-full"
+      className="bulb h-9 w-9 shrink-0 rounded-full max-md:h-8 max-md:w-8"
       data-lit={lit ? "true" : undefined}
       style={{ border: `2px solid ${EDGE}`, transitionDelay: `${delay}ms` }}
     />

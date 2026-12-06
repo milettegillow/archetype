@@ -510,15 +510,15 @@ export function Dashboard() {
       : (drawer?.target ?? null);
 
   return (
-    <main className="mx-auto flex w-full max-w-[1344px] flex-col gap-4 p-4 md:p-6">
+    <main className="mx-auto flex w-full max-w-[1344px] flex-col gap-3 p-3 md:gap-4 md:p-6">
       <header className="flex min-h-12 flex-wrap items-center justify-between gap-4">
-        <h1 className="font-display text-[32px] font-bold leading-none text-bronze">
+        <h1 className="font-display text-[28px] font-bold leading-none text-bronze md:text-[32px]">
           archetype
         </h1>
         <div className="flex flex-wrap items-center gap-4">
           {account ? (
             <div className="flex items-center gap-3">
-              <span className="text-ink">{account.email}</span>
+              <span className="text-ink max-md:hidden">{account.email}</span>
               <button
                 type="button"
                 className="link-btn"
@@ -529,7 +529,7 @@ export function Dashboard() {
             </div>
           ) : null}
           <div className="flex items-center gap-3">
-            <span id="deck-label" className="text-ink">
+            <span id="deck-label" className="text-ink max-md:sr-only">
               Your deck
             </span>
             <LeverToggle
@@ -541,14 +541,14 @@ export function Dashboard() {
         </div>
       </header>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 md:gap-4 lg:grid-cols-3">
         <Panel
           title="Big Five"
           active
           settled={bigFiveFilled}
           className="lg:col-span-2"
         >
-          <div className="flex flex-wrap justify-around gap-x-4 gap-y-6">
+          <div className="flex flex-wrap justify-around gap-x-4 gap-y-6 max-md:flex-col max-md:gap-[10px]">
             {BIG_FIVE_TRAITS.map(({ key, label }) => (
               <Tube
                 key={key}
@@ -558,7 +558,7 @@ export function Dashboard() {
             ))}
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-3">
+          <div className="mt-4 flex flex-wrap items-center gap-3 max-md:gap-2 max-md:[&>*]:min-h-11">
             {bigFiveFilled
               ? [typeIt, upload, takeTest]
               : [takeTest, upload, typeIt]}
@@ -569,7 +569,7 @@ export function Dashboard() {
             aria-labelledby="other-tests-label"
             className="mt-[14px] flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-bronze-deep pt-[14px]"
           >
-            <span id="other-tests-label" className="text-ink">
+            <span id="other-tests-label" className="text-ink max-md:basis-full">
               Other tests
             </span>
             {[
@@ -609,7 +609,7 @@ export function Dashboard() {
         </Panel>
 
         <Panel title="Colour pie" active settled={Boolean(colourPie)}>
-          <div className="flex flex-col items-center gap-3">
+          <div className="flex flex-col items-center gap-3 text-center max-md:[&_svg]:h-[150px] max-md:[&_svg]:w-[150px]">
             {colourPie ? (
               <div className="flex flex-col items-center gap-3 text-center">
                 <div className="relative flex flex-col items-center gap-2">
@@ -715,7 +715,7 @@ export function Dashboard() {
         </Panel>
 
         <Panel title="Spirit picks" settled={hasSpirit}>
-          <div className="flex flex-wrap justify-around gap-4">
+          <div className="flex flex-wrap justify-around gap-4 max-md:grid max-md:grid-cols-3 max-md:gap-2">
             {spiritPicks.map((pick) => (
               <div key={pick.label} className="relative">
                 <Porthole label={pick.label} result={pick.result} />
@@ -737,14 +737,14 @@ export function Dashboard() {
           settled={Boolean(derived.traits)}
           className="lg:col-span-3"
         >
-          <div className="flex flex-wrap items-center gap-6">
-            <ul className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap items-center gap-6 max-md:flex-col max-md:items-stretch max-md:gap-4">
+            <ul className="flex flex-wrap gap-3 max-md:grid max-md:grid-cols-3 max-md:gap-x-2 max-md:gap-y-4">
               {Array.from({ length: 6 }, (_, i) => {
                 const trait = derived.traits?.[i];
                 return (
                   <li
                     key={i}
-                    className={`relative flex flex-col items-center gap-1 ${derived.traits ? "w-[92px]" : ""}`}
+                    className={`relative flex flex-col items-center gap-1 text-center ${derived.traits ? "w-[92px] max-md:w-auto" : ""}`}
                   >
                     <Bulb lit={Boolean(trait)} delay={i * 150} />
                     {trait ? (
@@ -769,8 +769,11 @@ export function Dashboard() {
                 );
               })}
             </ul>
-            <div className="flex min-w-[260px] flex-1 flex-col gap-2">
-              <form onSubmit={matchFranchise} className="flex items-end gap-3">
+            <div className="flex min-w-[260px] flex-1 flex-col gap-2 max-md:w-full max-md:min-w-0">
+              <form
+                onSubmit={matchFranchise}
+                className="flex items-end gap-3 max-md:flex-col max-md:items-stretch"
+              >
                 <div className="flex flex-1 flex-col gap-1">
                   <label htmlFor="characters-input">Characters</label>
                   <input
@@ -785,7 +788,7 @@ export function Dashboard() {
                 </div>
                 <button
                   type="submit"
-                  className="btn"
+                  className="btn max-md:min-h-11 max-md:w-full"
                   disabled={!completedAt || matching || !matchInput.trim()}
                 >
                   Match
