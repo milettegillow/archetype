@@ -133,7 +133,10 @@ export function SignInModal({
             void verify(code);
           }}
         >
-          <p>We sent it to {email.trim()}.</p>
+          <p>
+            We sent it to {email.trim()}. If it&apos;s not there, check your junk
+            folder.
+          </p>
           <label htmlFor="signin-code" className="sr-only">
             Code
           </label>
