@@ -1,5 +1,6 @@
 "use client";
 
+import { COLOUR_PIE_ESSAY_URL } from "@/lib/theory";
 import { OUT_OF_STEAM } from "@/lib/display";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -216,7 +217,7 @@ export function ColourPieFlow({
         <div className="absolute top-6 right-6 flex items-center gap-4">
           <a
             className="link-btn"
-            href="https://homosabiens.substack.com/p/the-mtg-color-wheel"
+            href={COLOUR_PIE_ESSAY_URL}
             target="_blank"
             rel="noopener"
           >

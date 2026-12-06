@@ -28,6 +28,39 @@ type TubeProps = {
   value?: number | null;
 };
 
+/** A horizontal tube: label and value on one line, the tube full width below. */
+export function TubeRow({
+  label,
+  value = null,
+  className = "",
+}: TubeProps & { className?: string }) {
+  const fraction = value === null ? 0 : Math.min(Math.max(value / 100, 0), 1);
+  return (
+    <figure className={`flex w-full flex-col gap-[6px] ${className}`}>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="min-w-0 text-ink">{label}</span>
+        <span className="shrink-0 font-display text-[16px] font-medium leading-none text-bronze">
+          {value === null ? "–" : formatPercent(value)}
+        </span>
+      </div>
+      <div
+        aria-hidden
+        className="well relative h-[14px] w-full overflow-hidden rounded-full"
+        style={{ boxShadow: "inset 0 0 8px rgb(0 0 0 / 0.8)" }}
+      >
+        {value !== null ? (
+          <span
+            key={value}
+            className="tube-fill-x absolute inset-y-0 left-0"
+            style={{ width: `${fraction * 100}%`, background: RIVET }}
+          />
+        ) : null}
+        <span className="absolute top-[2px] right-3 left-3 h-[2px] rounded-full bg-white/[0.06]" />
+      </div>
+    </figure>
+  );
+}
+
 export function Tube({ label, value = null }: TubeProps) {
   const fraction = value === null ? 0 : Math.min(Math.max(value / 100, 0), 1);
   const reading = value === null ? "–" : formatPercent(value);
@@ -55,28 +88,7 @@ export function Tube({ label, value = null }: TubeProps) {
       </figure>
 
       {/* Under 768px: label and value on one line, the tube full width below. */}
-      <figure className="flex w-full flex-col gap-[6px] md:hidden">
-        <div className="flex items-baseline justify-between gap-3">
-          <span className="min-w-0 text-ink">{label}</span>
-          <span className="shrink-0 font-display text-[16px] font-medium leading-none text-bronze">
-            {reading}
-          </span>
-        </div>
-        <div
-          aria-hidden
-          className="well relative h-[14px] w-full overflow-hidden rounded-full"
-          style={{ boxShadow: "inset 0 0 8px rgb(0 0 0 / 0.8)" }}
-        >
-          {value !== null ? (
-            <span
-              key={value}
-              className="tube-fill-x absolute inset-y-0 left-0"
-              style={{ width: `${fraction * 100}%`, background: RIVET }}
-            />
-          ) : null}
-          <span className="absolute top-[2px] right-3 left-3 h-[2px] rounded-full bg-white/[0.06]" />
-        </div>
-      </figure>
+      <TubeRow label={label} value={value} className="md:hidden" />
     </>
   );
 }

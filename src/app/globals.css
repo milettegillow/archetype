@@ -958,3 +958,27 @@ h3 {
     height: clamp(150px, 13vw, 220px);
   }
 }
+
+/* A panel heading that opens its drawer. */
+.heading-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.heading-btn:hover,
+.heading-btn:focus-visible {
+  text-decoration-line: underline;
+}
+
+.heading-btn:focus-visible {
+  outline: 3px solid #e0ac68;
+  outline-offset: 3px;
+  border-radius: 4px;
+}

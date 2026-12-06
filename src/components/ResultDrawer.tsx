@@ -3,7 +3,15 @@
 import { isTileSystem, ResultTile } from "@/components/ResultTile";
 import { COLOUR_NAMES, COLOURS } from "@/lib/colour-pie-bank";
 import { validateColourPie } from "@/lib/schemas";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { BigFiveDetail, ColourPieTheory } from "@/components/Theory";
+import type { BigFiveValue } from "@/lib/bigFive";
 import { resolveRevision } from "@/app/actions";
 import { ARGUE_MESSAGE_MAX, readMessages, type ChatMessage } from "@/lib/chat";
 import {
@@ -23,7 +31,13 @@ export type DrawerTarget =
       value: unknown;
       reasoning: string | null;
     }
-  | { kind: "trait"; trait: Trait };
+  | { kind: "trait"; trait: Trait }
+  | {
+      kind: "big_five";
+      value: BigFiveValue | null;
+      /** The Big Five buttons, shown when there are no scores yet. */
+      actions?: ReactNode;
+    };
 
 const ERRORS = {
   limit: "That's enough arguing for now.",
@@ -33,7 +47,8 @@ const ERRORS = {
 
 type Props = {
   target: DrawerTarget;
-  userId: string;
+  /** Needed for systems, which load their chat. Null when signed out. */
+  userId: string | null;
   /** Sent once as the first message when the drawer opens. */
   autoMessage?: string | null;
   onResultChanged: () => void;
@@ -72,7 +87,9 @@ export function ResultDrawer({
   const title =
     target.kind === "trait"
       ? "Six defining traits"
-      : SYSTEM_TITLES[target.system];
+      : target.kind === "big_five"
+        ? "Big Five"
+        : SYSTEM_TITLES[target.system];
 
   return (
     <dialog
@@ -107,7 +124,9 @@ export function ResultDrawer({
             <p>{target.trait.definition}</p>
             <p>{target.trait.evidence}</p>
           </div>
-        ) : (
+        ) : target.kind === "big_five" ? (
+          <BigFiveDetail value={target.value} actions={target.actions} />
+        ) : userId ? (
           <SystemDetail
             system={target.system}
             value={target.value}
@@ -116,7 +135,7 @@ export function ResultDrawer({
             autoMessage={autoMessage}
             onResultChanged={onResultChanged}
           />
-        )}
+        ) : null}
       </div>
     </dialog>
   );
@@ -260,6 +279,10 @@ function SystemDetail({
             </div>
           ))}
         </dl>
+      ) : null}
+
+      {system === "colour_pie" ? (
+        <ColourPieTheory chosen={pie?.colours ?? []} />
       ) : null}
 
       <section

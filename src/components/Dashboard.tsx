@@ -424,6 +424,13 @@ export function Dashboard() {
     setModal("askAi");
   }
 
+  function openBigFiveDrawer() {
+    setDrawer({
+      target: { kind: "big_five", value: bigFive },
+      autoMessage: null,
+    });
+  }
+
   function openBigFive() {
     setDraft(bigFive);
     setSaveFailed(false);
@@ -517,7 +524,21 @@ export function Dashboard() {
           value: resultRows[drawer.target.system].value,
           reasoning: resultRows[drawer.target.system].reasoning,
         }
-      : (drawer?.target ?? null);
+      : drawer?.target.kind === "big_five"
+        ? {
+            kind: "big_five",
+            value: bigFive,
+            // Choosing one closes the drawer, then carries on as from the panel.
+            actions: (
+              <div
+                className="flex flex-wrap gap-3"
+                onClick={() => setDrawer(null)}
+              >
+                {[takeTest, upload, typeIt]}
+              </div>
+            ),
+          }
+        : (drawer?.target ?? null);
 
   return (
     <main className="mx-auto flex w-full max-w-[1344px] flex-col gap-3 p-3 md:gap-4 md:p-6">
@@ -553,18 +574,30 @@ export function Dashboard() {
 
       <div className="grid grid-cols-1 gap-3 md:gap-4 lg:grid-cols-3">
         <Panel
-          title="Big Five"
+          title={
+            <button
+              type="button"
+              className="heading-btn"
+              onClick={openBigFiveDrawer}
+            >
+              Big Five
+            </button>
+          }
           active
           settled={bigFiveFilled}
           className="lg:col-span-2"
         >
           <div className="flex flex-wrap justify-around gap-x-4 gap-y-6 max-md:flex-col max-md:gap-[14px]">
             {BIG_FIVE_TRAITS.map(({ key, label }) => (
-              <Tube
-                key={key}
-                label={label}
-                value={bigFive ? bigFive[key] : null}
-              />
+              <div key={key} className="relative max-md:w-full">
+                <Tube label={label} value={bigFive ? bigFive[key] : null} />
+                <button
+                  type="button"
+                  className="hit-area"
+                  aria-label={`Big Five: ${label}`}
+                  onClick={openBigFiveDrawer}
+                />
+              </div>
             ))}
           </div>
 
@@ -852,17 +885,21 @@ export function Dashboard() {
       {openMatch ? (
         <MatchResults results={openMatch} onClose={() => setOpenMatch(null)} />
       ) : null}
-      {drawerTarget && account ? (
+      {drawerTarget && (account || drawerTarget.kind === "big_five") ? (
         <ResultDrawer
           key={
             drawerTarget.kind === "trait"
               ? `trait-${drawerTarget.trait.name}`
-              : drawerTarget.system
+              : drawerTarget.kind === "big_five"
+                ? "big_five"
+                : drawerTarget.system
           }
           target={drawerTarget}
-          userId={account.id}
+          userId={account?.id ?? null}
           autoMessage={drawer?.autoMessage ?? null}
-          onResultChanged={() => void refreshResults(account.id)}
+          onResultChanged={() => {
+            if (account) void refreshResults(account.id);
+          }}
           onClose={() => setDrawer(null)}
         />
       ) : null}

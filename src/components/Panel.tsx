@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 type PanelProps = {
-  title?: string;
+  title?: ReactNode;
   active?: boolean;
   /** Active panel whose input is done: full brightness, no pulsing glow. */
   settled?: boolean;
