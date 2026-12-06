@@ -19,9 +19,12 @@ const SENT_NOTICE_MS = 3_000;
 type Step = "email" | "code";
 
 export function SignInModal({
+  title = "Save your profile",
   onClose,
   onSignedIn,
 }: {
+  /** Heading for the email step. */
+  title?: string;
   onClose: () => void;
   /** Called once the code is verified and the session exists. */
   onSignedIn: () => void;
@@ -201,7 +204,7 @@ export function SignInModal({
   }
 
   return (
-    <Modal title="Save your profile" onClose={onClose}>
+    <Modal title={title} onClose={onClose}>
       <form onSubmit={handleEmail} className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
           <label htmlFor="signin-email">Email</label>

@@ -1072,3 +1072,20 @@ h3 {
 .btn-primary:hover {
   background: linear-gradient(#56402a, #3b2a1d);
 }
+
+/* A plain text button: no underline until hovered or focused. */
+.text-btn {
+  color: #ecdcc4;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.text-btn:hover,
+.text-btn:focus-visible {
+  text-decoration: underline;
+}
+
+.text-btn:focus-visible {
+  outline: 3px solid #e0ac68;
+  outline-offset: 3px;
+}

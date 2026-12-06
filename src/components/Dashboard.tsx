@@ -150,6 +150,7 @@ export function Dashboard() {
   const [openMatch, setOpenMatch] = useState<MatchResultsData | null>(null);
   const handledUserId = useRef<string | null>(null);
   /** Set when "Add" in the reading confirmation opens another modal. */
+  const [signInReturning, setSignInReturning] = useState(false);
   const addedFromConfirm = useRef({ active: false, saved: false });
 
   const refreshResults = useCallback(async (userId: string) => {
@@ -296,12 +297,20 @@ export function Dashboard() {
     await loadForUser(user.id);
   }
 
+  /** From the header: a returning visitor, so drop any half-finished save. */
+  function openSignIn() {
+    clearPending();
+    setSignInReturning(true);
+    setModal("signIn");
+  }
+
   async function handleSaveBigFive(value: BigFiveValue) {
     setSaveFailed(false);
 
     if (!account) {
       writePending({ system: "big_five", value });
       setBigFive(value);
+      setSignInReturning(false);
       setModal("signIn");
       return;
     }
@@ -316,6 +325,7 @@ export function Dashboard() {
       } else if (result.reason === "signed_out") {
         writePending({ system: "big_five", value });
         setBigFive(value);
+        setSignInReturning(false);
         setModal("signIn");
       } else {
         setDraft(value);
@@ -412,6 +422,7 @@ export function Dashboard() {
     setUploadTest(test);
     if (!account) {
       writePending({ system: "open_upload", test });
+      setSignInReturning(false);
       setModal("signIn");
       return;
     }
@@ -421,6 +432,7 @@ export function Dashboard() {
   function openAskAi() {
     if (!account) {
       writePending({ system: "open_ask_ai" });
+      setSignInReturning(false);
       setModal("signIn");
       return;
     }
@@ -599,7 +611,11 @@ export function Dashboard() {
                 Sign out
               </button>
             </div>
-          ) : null}
+          ) : (
+            <button type="button" className="text-btn" onClick={openSignIn}>
+              Sign in
+            </button>
+          )}
           <div className="flex items-center gap-3">
             <span id="deck-label" className="text-ink max-md:sr-only">
               Your deck
@@ -986,6 +1002,7 @@ export function Dashboard() {
           autoSubmit={flow === "autoSubmit"}
           onNeedSignIn={() => {
             writePending({ system: "colour_pie_submit" });
+            setSignInReturning(false);
             setModal("signIn");
           }}
           onDone={() => {
@@ -997,6 +1014,7 @@ export function Dashboard() {
       ) : null}
       {modal === "signIn" ? (
         <SignInModal
+          title={signInReturning ? "Welcome back" : "Save your profile"}
           onClose={() => setModal("none")}
           onSignedIn={() => void handleSignedIn()}
         />
