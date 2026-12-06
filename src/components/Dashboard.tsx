@@ -684,6 +684,7 @@ export function Dashboard() {
           active
           settled={bigFiveFilled}
           className="lg:col-span-2"
+          alignTop
         >
           <div className="flex flex-wrap justify-around gap-x-4 gap-y-6 max-md:flex-col max-md:gap-[14px]">
             {BIG_FIVE_TRAITS.map(({ key, label }) => (
@@ -783,11 +784,11 @@ export function Dashboard() {
                   <h3 className="text-[22px] text-bronze">
                     {colourList(colourPie.colours)}
                   </h3>
-                  {colourPie.reasons.map((r) => (
-                    <p key={r.colour} className="text-ink">
-                      {r.line}
+                  {colourPie.summary ? (
+                    <p className="line-clamp-2 max-w-[36ch] text-ink">
+                      {colourPie.summary}
                     </p>
-                  ))}
+                  ) : null}
                   <button
                     type="button"
                     className="hit-area"

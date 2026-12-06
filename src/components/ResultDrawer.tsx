@@ -1,7 +1,7 @@
 "use client";
 
 import { isTileSystem, ResultTile } from "@/components/ResultTile";
-import { COLOUR_NAMES, COLOURS } from "@/lib/colour-pie-bank";
+import { COLOUR_HEX, COLOUR_NAMES, COLOURS } from "@/lib/colour-pie-bank";
 import { validateColourPie } from "@/lib/schemas";
 import {
   useEffect,
@@ -326,11 +326,7 @@ function SystemDetail({
           {secondary ? <p>{secondary}</p> : null}
         </div>
       </div>
-      {reasons ? (
-        reasons.map((r) => <p key={r.colour}>{r.line}</p>)
-      ) : reasoning ? (
-        <p>{reasoning}</p>
-      ) : null}
+      {!pie && reasoning ? <p>{reasoning}</p> : null}
       {strengths ? (
         <dl className="flex flex-col gap-2">
           {COLOURS.map((c) => (
@@ -349,6 +345,27 @@ function SystemDetail({
             </div>
           ))}
         </dl>
+      ) : null}
+
+      {reasons?.length ? (
+        <ul className="flex flex-col gap-3">
+          {reasons.map((r) => (
+            <li key={r.colour} className="flex flex-col gap-1">
+              <h3 className="flex items-center gap-2 font-display text-[18px] leading-snug font-medium text-ink">
+                <span
+                  aria-hidden
+                  className="socket"
+                  style={{
+                    background: COLOUR_HEX[r.colour],
+                    borderColor: COLOUR_HEX[r.colour],
+                  }}
+                />
+                {COLOUR_NAMES[r.colour]}
+              </h3>
+              <p>{r.line}</p>
+            </li>
+          ))}
+        </ul>
       ) : null}
 
       {system === "colour_pie" ? (

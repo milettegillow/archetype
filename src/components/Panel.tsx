@@ -6,6 +6,8 @@ type PanelProps = {
   /** Active panel whose input is done: full brightness, no pulsing glow. */
   settled?: boolean;
   className?: string;
+  /** Content starts under the heading, with any spare height left at the bottom. */
+  alignTop?: boolean;
   children: ReactNode;
 };
 
@@ -14,6 +16,7 @@ export function Panel({
   active = false,
   settled = false,
   className = "",
+  alignTop = false,
   children,
 }: PanelProps) {
   const state = settled ? "" : active ? "panel-active" : "panel-inactive";
@@ -22,9 +25,17 @@ export function Panel({
       <span aria-hidden className="rivet left-2" />
       <span aria-hidden className="rivet right-2" />
       {title ? (
-        <h2 className="mb-3 text-[20px] text-ink md:text-[22px]">{title}</h2>
+        <h2
+          className={`text-[20px] text-ink md:text-[22px] ${alignTop ? "mb-3 md:mb-5" : "mb-3"}`}
+        >
+          {title}
+        </h2>
       ) : null}
-      <div className="flex flex-1 flex-col justify-center">{children}</div>
+      <div
+        className={`flex flex-1 flex-col ${alignTop ? "justify-start" : "justify-center"}`}
+      >
+        {children}
+      </div>
     </section>
   );
 }
