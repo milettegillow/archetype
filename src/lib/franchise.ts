@@ -30,6 +30,14 @@ export type MatchResults = {
   misses: { name: string; note: string }[];
 };
 
+/** A row in the cross-franchise cast: a match row with its franchise. */
+export type CastRow = MatchRow & { franchise: string };
+
+export type CastResults = {
+  rows: CastRow[];
+  misses: { name: string; note: string }[];
+};
+
 /* set_franchise (Haiku, forced) -------------------------------------------- */
 
 export const SET_FRANCHISE_SCHEMA = {
@@ -41,7 +49,7 @@ export const SET_FRANCHISE_SCHEMA = {
     },
     characters: {
       type: "array",
-      description: "10 to 14 characters.",
+      description: "As many characters as asked for.",
       items: {
         type: "object",
         properties: {
@@ -156,7 +164,7 @@ export const SCORE_TRAITS_SCHEMA = {
     },
     misses: {
       type: "array",
-      description: "2 or 3 characters the scores get wrong.",
+      description: "Characters the scores get wrong, as many as asked for.",
       items: {
         type: "object",
         properties: { name: { type: "string" }, note: { type: "string" } },
@@ -179,6 +187,7 @@ export type TraitScore = {
 export function cleanTraitScores(
   input: unknown,
   characters: Character[],
+  maxMisses = 3,
 ): { scores: Map<string, TraitScore>; misses: MatchResults["misses"] } | null {
   const o = obj(input);
   const raw = Array.isArray(o?.scores) ? o.scores : [];
@@ -210,7 +219,7 @@ export function cleanTraitScores(
       return name && note ? { name, note } : null;
     })
     .filter((m): m is { name: string; note: string } => !!m)
-    .slice(0, 3);
+    .slice(0, maxMisses);
 
   return { scores, misses };
 }
@@ -225,5 +234,18 @@ export function readMatchResults(x: unknown): MatchResults | null {
     misses: Array.isArray(o?.misses)
       ? (o.misses as MatchResults["misses"])
       : [],
+  };
+}
+
+export function readCastResults(x: unknown): CastResults | null {
+  const o = obj(x);
+  if (!o || !Array.isArray(o.rows) || !o.rows.length) return null;
+  const rows = (o.rows as CastRow[]).filter(
+    (r) => r && typeof r.name === "string" && typeof r.franchise === "string",
+  );
+  if (!rows.length) return null;
+  return {
+    rows,
+    misses: Array.isArray(o.misses) ? (o.misses as CastResults["misses"]) : [],
   };
 }

@@ -1137,3 +1137,58 @@ h3 {
   outline: 3px solid #e0ac68;
   outline-offset: 2px;
 }
+
+/* Tabs in an overlay: text buttons, the selected one underlined in bronze. */
+.tab {
+  margin-bottom: -1px;
+  padding: 8px 0;
+  border-bottom: 2px solid transparent;
+  color: #ecdcc4;
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: #e0ac68;
+}
+
+.tab[aria-selected="true"] {
+  border-bottom-color: #e0ac68;
+  color: #e0ac68;
+}
+
+.tab:focus-visible {
+  outline: 3px solid #e0ac68;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* A character's name in the cast summary: Fraunces in bronze, a real button. */
+.cast-name {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 500;
+  color: #e0ac68;
+  cursor: pointer;
+  text-underline-offset: 4px;
+}
+
+.cast-name:hover,
+.cast-name:focus-visible {
+  text-decoration: underline;
+}
+
+.cast-name:focus-visible {
+  outline: 3px solid #e0ac68;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.test-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  color: #ecdcc4;
+}
+
+.test-btn:disabled .test-btn-name {
+  text-decoration: none;
+}

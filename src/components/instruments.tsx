@@ -289,19 +289,21 @@ export function Porthole({
   result?: string | null;
 }) {
   return (
-    <figure className="flex flex-col items-center gap-2">
+    <figure className="flex min-w-0 flex-col items-center gap-2">
       <div
         aria-hidden
-        className="porthole lift-target h-16 w-16 rounded-full"
+        className="porthole lift-target h-16 w-16 shrink-0 rounded-full"
         data-lit={result ? "true" : undefined}
       />
       <figcaption className="flex flex-col items-center text-center">
         <span className="text-ink">{label}</span>
         {result ? (
-          <span className="font-display text-[18px] leading-tight font-medium text-bronze">
+          <span className="font-display text-[18px] leading-tight font-medium break-words text-bronze">
             {result}
           </span>
-        ) : null}
+        ) : (
+          <span className="text-ink">Waiting</span>
+        )}
       </figcaption>
     </figure>
   );
@@ -335,7 +337,8 @@ export function LeverToggle({
 }: {
   labelId: string;
   active: boolean;
-  onPull: () => void;
+  /** Runs once the lever has slid across. Resolve false to slide it back. */
+  onPull: () => Promise<boolean> | void;
 }) {
   const [pulled, setPulled] = useState(false);
 
@@ -345,7 +348,12 @@ export function LeverToggle({
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
-    window.setTimeout(onPull, reduced ? 0 : 400);
+    window.setTimeout(
+      async () => {
+        if ((await onPull()) === false) setPulled(false);
+      },
+      reduced ? 0 : 400,
+    );
   }
 
   return (

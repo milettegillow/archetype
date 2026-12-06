@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { saveBigFive } from "@/app/actions";
+import { deckReadiness, saveBigFive } from "@/app/actions";
 import { AskAiModal } from "@/components/AskAiModal";
 import {
   ReadConfirmModal,
@@ -13,12 +13,16 @@ import { readLlmImport } from "@/lib/llm-import";
 import { ColourPieFlow } from "@/components/ColourPieFlow";
 import { Panel } from "@/components/Panel";
 import { SignInModal } from "@/components/SignInModal";
+import { CastResults } from "@/components/CastResults";
+import { CAST_KEY, SUGGESTED_FRANCHISES } from "@/lib/franchises";
 import { testLabel, type ScoredTest } from "@/lib/test-scores";
 import { ResultDrawer, type DrawerTarget } from "@/components/ResultDrawer";
 import { MatchResults } from "@/components/MatchResults";
 import { UploadModal } from "@/components/UploadModal";
 import {
+  readCastResults,
   readMatchResults,
+  type CastResults as CastResultsData,
   type MatchResults as MatchResultsData,
 } from "@/lib/franchise";
 import { OUT_OF_STEAM } from "@/lib/display";
@@ -55,6 +59,26 @@ import type { TestId } from "@/lib/tests";
 
 const DERIVE_MESSAGES = {
   limit: "That's enough readings for today. Try again tomorrow.",
+  steam: OUT_OF_STEAM,
+  failed: "That didn't work. Try again.",
+} as const;
+
+const DECK_MESSAGES = {
+  big_five: "Add your Big Five first.",
+  colour_pie: "Do the colour pie first.",
+  reading: "Read your personality first.",
+  signed_out: "Sign in first.",
+  failed: "That didn't open. Try again.",
+} as const;
+
+type DeckMessage = keyof typeof DECK_MESSAGES;
+
+function isDeckMessage(x: unknown): x is DeckMessage {
+  return typeof x === "string" && x in DECK_MESSAGES;
+}
+
+const CAST_MESSAGES = {
+  limit: "That's enough casting for today. Try again tomorrow.",
   steam: OUT_OF_STEAM,
   failed: "That didn't work. Try again.",
 } as const;
@@ -141,7 +165,7 @@ export function Dashboard() {
     autoMessage: string | null;
   } | null>(null);
   const router = useRouter();
-  const [completedAt, setCompletedAt] = useState<string | null>(null);
+  const [deckMessage, setDeckMessage] = useState<DeckMessage | null>(null);
   const [matches, setMatches] = useState<MatchResultsData[]>([]);
   const [matchInput, setMatchInput] = useState("");
   const [matching, setMatching] = useState(false);
@@ -149,6 +173,12 @@ export function Dashboard() {
     keyof typeof MATCH_MESSAGES | null
   >(null);
   const [openMatch, setOpenMatch] = useState<MatchResultsData | null>(null);
+  const [cast, setCast] = useState<CastResultsData | null>(null);
+  const [casting, setCasting] = useState(false);
+  const [castError, setCastError] = useState<keyof typeof CAST_MESSAGES | null>(
+    null,
+  );
+  const [openCast, setOpenCast] = useState(false);
   const handledUserId = useRef<string | null>(null);
   /** Set when the header's "Sign in" opened the sign-in modal. */
   const [signInReturning, setSignInReturning] = useState(false);
@@ -159,39 +189,35 @@ export function Dashboard() {
 
   const refreshResults = useCallback(async (userId: string) => {
     const supabase = createClient();
-    const [
-      { data, error },
-      { data: traitsRow },
-      { data: profileRow },
-      { data: matchRows },
-    ] = await Promise.all([
-      supabase
-        .from("system_results")
-        .select("system, value, updated_at, reasoning, source")
-        .eq("user_id", userId),
-      supabase
-        .from("traits")
-        .select("traits, derived_at")
-        .eq("user_id", userId)
-        .maybeSingle(),
-      supabase
-        .from("profiles")
-        .select("completed_at")
-        .eq("user_id", userId)
-        .maybeSingle(),
-      supabase
-        .from("matches")
-        .select("results, created_at")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: true }),
-    ]);
+    const [{ data, error }, { data: traitsRow }, { data: matchRows }] =
+      await Promise.all([
+        supabase
+          .from("system_results")
+          .select("system, value, updated_at, reasoning, source")
+          .eq("user_id", userId),
+        supabase
+          .from("traits")
+          .select("traits, derived_at")
+          .eq("user_id", userId)
+          .maybeSingle(),
+        supabase
+          .from("matches")
+          .select("franchise, results, created_at")
+          .eq("user_id", userId)
+          .order("created_at", { ascending: true }),
+      ]);
     if (error || !data) return;
 
-    setCompletedAt(profileRow?.completed_at ?? null);
     setMatches(
       (matchRows ?? [])
+        .filter((m) => m.franchise !== CAST_KEY)
         .map((m) => readMatchResults(m.results))
         .filter((m): m is MatchResultsData => !!m),
+    );
+    setCast(
+      readCastResults(
+        matchRows?.find((m) => m.franchise === CAST_KEY)?.results,
+      ),
     );
 
     setOtherResults(collectOtherResults(data));
@@ -269,8 +295,9 @@ export function Dashboard() {
           setDeriveError(null);
           setColourPie(null);
           setResultRows({});
-          setCompletedAt(null);
           setMatches([]);
+          setCast(null);
+          setOpenCast(false);
           setOpenMatch(null);
           setDrawer(null);
         } else if (session?.user && event === "SIGNED_IN") {
@@ -391,9 +418,63 @@ export function Dashboard() {
     });
   }
 
-  async function matchFranchise(e: React.FormEvent<HTMLFormElement>) {
+  /** The lever: checks the profile on the server first, so it never fails silently. */
+  async function openDeck(): Promise<boolean> {
+    setDeckMessage(null);
+    try {
+      const ready = await deckReadiness();
+      if (!ready.ok) {
+        setDeckMessage(ready.missing);
+        return false;
+      }
+      router.push("/deck");
+      return true;
+    } catch {
+      setDeckMessage("failed");
+      return false;
+    }
+  }
+
+  // If /deck sent us back, say what's missing, then tidy the address.
+  useEffect(() => {
+    const reason = new URLSearchParams(window.location.search).get("deck");
+    if (!reason) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (isDeckMessage(reason)) setDeckMessage(reason);
+  }, []);
+
+  async function castMe() {
+    if (!account || casting) return;
+    setCasting(true);
+    setCastError(null);
+    try {
+      const res = await fetch("/api/cast", { method: "POST" });
+      if (res.status === 429) setCastError("limit");
+      else if (res.status === 503) setCastError("steam");
+      else if (!res.ok) setCastError("failed");
+      else {
+        const results = readCastResults(await res.json());
+        if (!results) setCastError("failed");
+        else {
+          setCast(results);
+          setOpenCast(true);
+        }
+      }
+    } catch {
+      setCastError("failed");
+    } finally {
+      setCasting(false);
+    }
+  }
+
+  function matchFranchise(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const franchise = matchInput.trim();
+    void runMatch(matchInput);
+  }
+
+  async function runMatch(input: string) {
+    const franchise = input.trim();
     if (!franchise || !account || matching) return;
     setMatching(true);
     setMatchError(null);
@@ -465,6 +546,11 @@ export function Dashboard() {
   }
 
   const bigFiveFilled = bigFive !== null;
+  // Complete once Big Five, colour pie and traits are saved, whatever
+  // profiles.completed_at says.
+  const profileComplete = Boolean(
+    account && bigFive && colourPie && derived.traits?.length,
+  );
 
   const inputsReady = Boolean(
     account && inputTimes.bigFive && inputTimes.colourPie,
@@ -663,11 +749,16 @@ export function Dashboard() {
             </span>
             <LeverToggle
               labelId="deck-label"
-              active={Boolean(account && completedAt)}
-              onPull={() => router.push("/deck")}
+              active={Boolean(account && profileComplete)}
+              onPull={openDeck}
             />
           </div>
         </div>
+        {deckMessage ? (
+          <p role="alert" className="w-full text-right">
+            {DECK_MESSAGES[deckMessage]}
+          </p>
+        ) : null}
       </header>
 
       <div className="grid grid-cols-1 gap-3 md:gap-4 lg:grid-cols-3">
@@ -883,9 +974,9 @@ export function Dashboard() {
         </Panel>
 
         <Panel title="Spirit picks" settled={hasSpirit}>
-          <div className="flex flex-wrap justify-around gap-4 max-md:grid max-md:grid-cols-3 max-md:gap-2">
+          <div className="grid grid-cols-3 items-start gap-2 md:gap-3">
             {spiritPicks.map((pick) => (
-              <div key={pick.label} className="hover-lift relative">
+              <div key={pick.label} className="hover-lift relative min-w-0">
                 <Porthole label={pick.label} result={pick.result} />
                 {pick.result ? (
                   <button
@@ -938,6 +1029,47 @@ export function Dashboard() {
               })}
             </ul>
             <div className="flex min-w-[260px] flex-1 flex-col gap-2 max-md:w-full max-md:min-w-0">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={!profileComplete || casting}
+                  onClick={() => void castMe()}
+                >
+                  {cast ? "Recast" : "Cast me"}
+                </button>
+                {cast ? (
+                  <p className="flex flex-wrap items-baseline gap-x-1 gap-y-1">
+                    {cast.rows.slice(0, 3).map((row, i, top) => (
+                      <span key={`${row.franchise}-${row.name}`}>
+                        <button
+                          type="button"
+                          className="cast-name"
+                          onClick={() => setOpenCast(true)}
+                        >
+                          {row.name}
+                        </button>
+                        {i < top.length - 1 ? (
+                          <span className="font-display text-[18px] text-bronze">
+                            ,
+                          </span>
+                        ) : null}
+                      </span>
+                    ))}
+                    <button
+                      type="button"
+                      className="text-btn ml-3"
+                      onClick={() => setOpenCast(true)}
+                    >
+                      See all
+                    </button>
+                  </p>
+                ) : null}
+              </div>
+              {casting ? <p role="status">Casting across 16 worlds…</p> : null}
+              {castError ? (
+                <p role="alert">{CAST_MESSAGES[castError]}</p>
+              ) : null}
               <form
                 onSubmit={matchFranchise}
                 className="flex items-end gap-3 max-md:flex-col max-md:items-stretch"
@@ -950,18 +1082,34 @@ export function Dashboard() {
                     placeholder="Any series, book or film"
                     maxLength={100}
                     value={matchInput}
-                    disabled={!completedAt || matching}
+                    disabled={!profileComplete || matching}
                     onChange={(e) => setMatchInput(e.target.value)}
                   />
                 </div>
                 <button
                   type="submit"
                   className="btn max-md:min-h-11 max-md:w-full"
-                  disabled={!completedAt || matching || !matchInput.trim()}
+                  disabled={!profileComplete || matching || !matchInput.trim()}
                 >
                   Match
                 </button>
               </form>
+              <div className="flex flex-wrap gap-x-4 gap-y-1">
+                {SUGGESTED_FRANCHISES.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className="test-btn"
+                    disabled={!profileComplete || matching}
+                    onClick={() => {
+                      setMatchInput(name);
+                      void runMatch(name);
+                    }}
+                  >
+                    <span className="test-btn-name">{name}</span>
+                  </button>
+                ))}
+              </div>
               {matching ? <p role="status">Casting…</p> : null}
               {matchError ? (
                 <p role="alert">{MATCH_MESSAGES[matchError]}</p>
@@ -997,6 +1145,9 @@ export function Dashboard() {
       <footer className="pt-2 text-center text-ink">
         <p>Archetype is for fun. It isn&apos;t a psychological assessment.</p>
       </footer>
+      {openCast && cast ? (
+        <CastResults results={cast} onClose={() => setOpenCast(false)} />
+      ) : null}
       {openMatch ? (
         <MatchResults results={openMatch} onClose={() => setOpenMatch(null)} />
       ) : null}

@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { checkCompletion, type Missing } from "@/lib/completion";
 import { LLM_IMPORT_MAX } from "@/lib/llm-import";
 import { parseBigFiveInput, type BigFiveValue } from "@/lib/bigFive";
 import { readMessages } from "@/lib/chat";
@@ -276,4 +277,17 @@ export async function saveLlmImport(input: unknown): Promise<{ ok: boolean }> {
   );
   if (error) console.error("llm_import upsert failed", error);
   return { ok: !error };
+}
+
+/**
+ * Checked by the deck lever before it opens the deck. Also sets
+ * profiles.completed_at if the profile is complete and it's empty.
+ */
+export async function deckReadiness(): Promise<
+  { ok: true } | { ok: false; missing: Missing | "signed_out" }
+> {
+  const { supabase, user } = await getUserClient();
+  if (!user) return { ok: false, missing: "signed_out" };
+  const { complete, missing } = await checkCompletion(supabase, user.id);
+  return complete ? { ok: true } : { ok: false, missing: missing! };
 }

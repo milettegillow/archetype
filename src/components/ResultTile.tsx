@@ -147,8 +147,9 @@ export function ResultTile({
         style={style}
       >
         <div className="result-tile-cells">
-          {ORDERS.map((o) =>
-            MORALS.map((m) => {
+          {/* Rows: good, neutral, evil. Columns: lawful, neutral, chaotic. */}
+          {MORALS.map((m) =>
+            ORDERS.map((o) => {
               const lit = o === order && m === moral;
               return (
                 <span key={`${o}-${m}`} className="result-tile-cell">

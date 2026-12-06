@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { checkCompletion } from "@/lib/completion";
 import { NextResponse } from "next/server";
 import { anthropic, isBillingError, MODEL } from "@/lib/anthropic";
 import { loadProfileContext } from "@/lib/profile-context";
@@ -48,15 +49,13 @@ export async function POST() {
   } = await supabase.auth.getUser();
   if (!user) return fail(401, "signed_out");
 
+  if (!(await checkCompletion(supabase, user.id)).complete)
+    return fail(403, "incomplete");
   const [{ data: profile }, context] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("completed_at, short_version, short_version_at")
-      .eq("user_id", user.id)
-      .maybeSingle(),
+    // "*" so a database without the short_version columns still answers.
+    supabase.from("profiles").select("*").eq("user_id", user.id).maybeSingle(),
     loadProfileContext(supabase, user.id),
   ]);
-  if (!profile?.completed_at) return fail(403, "incomplete");
 
   // Still fresh: return it without calling Claude.
   if (

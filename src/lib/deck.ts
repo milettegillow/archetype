@@ -1,7 +1,7 @@
 import { BIG_FIVE_TRAITS, readBigFive } from "@/lib/bigFive";
 import type { Colour } from "@/lib/colour-pie-bank";
 import { resultLabel, secondaryLabel } from "@/lib/display";
-import { readMatchResults } from "@/lib/franchise";
+import { readCastResults, readMatchResults } from "@/lib/franchise";
 import {
   collectOtherResults,
   OTHER_TESTS,
@@ -92,6 +92,7 @@ export function buildDeck({
   rows,
   traits,
   matches,
+  cast,
   shortVersion,
   shortVersionAt,
 }: {
@@ -100,6 +101,8 @@ export function buildDeck({
   rows: Row[];
   traits: unknown;
   matches: unknown[];
+  /** The saved cast's results, if any. */
+  cast?: unknown;
   shortVersion: string | null;
   shortVersionAt: string | null;
 }): DeckData {
@@ -126,22 +129,31 @@ export function buildDeck({
     ];
   };
 
-  const characters: DeckCharacter[] = matches
-    .map(readMatchResults)
-    .flatMap((m) => {
-      const top = m?.rows[0];
-      return m && top
-        ? [
-            {
-              franchise: m.canonical_name,
-              name: top.name,
-              colours: top.colours,
-              total: top.total,
-            },
-          ]
-        : [];
-    })
-    .slice(0, 6);
+  // The cast's top six when there is one; otherwise each franchise's best.
+  const castResults = readCastResults(cast);
+  const characters: DeckCharacter[] = castResults
+    ? castResults.rows.slice(0, 6).map((r) => ({
+        franchise: r.franchise,
+        name: r.name,
+        colours: r.colours,
+        total: r.total,
+      }))
+    : matches
+        .map(readMatchResults)
+        .flatMap((m) => {
+          const top = m?.rows[0];
+          return m && top
+            ? [
+                {
+                  franchise: m.canonical_name,
+                  name: top.name,
+                  colours: top.colours,
+                  total: top.total,
+                },
+              ]
+            : [];
+        })
+        .slice(0, 6);
 
   return {
     name: displayName?.trim() || email?.split("@")[0] || "You",

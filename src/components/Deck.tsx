@@ -230,7 +230,7 @@ export function Deck({ deck }: { deck: DeckData }) {
             <Heading>Characters</Heading>
             <dl className="deck-grid deck-grid-3">
               {deck.characters.map((c) => (
-                <div key={c.franchise}>
+                <div key={`${c.franchise}-${c.name}`}>
                   <dt>{c.franchise}</dt>
                   <dd className="deck-value">{c.name}</dd>
                   <dd className="flex items-center gap-2 text-ink">

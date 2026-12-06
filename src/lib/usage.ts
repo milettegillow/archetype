@@ -2,7 +2,13 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type UsageKind =
-  "extract" | "derive" | "colour_pie" | "argue" | "match" | "short_version";
+  | "extract"
+  | "derive"
+  | "colour_pie"
+  | "argue"
+  | "match"
+  | "cast"
+  | "short_version";
 
 /**
  * Checks a per-user cap over the last 24 hours. Uses the service role so users

@@ -1,9 +1,13 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { checkCompletion } from "@/lib/completion";
 import { NextResponse } from "next/server";
 import { anthropic, isBillingError, MODEL } from "@/lib/anthropic";
 import {
   cleanProfile,
-  DERIVED_SYSTEM_IDS, SET_PROFILE_SCHEMA, type Profile } from "@/lib/profile";
+  DERIVED_SYSTEM_IDS,
+  SET_PROFILE_SCHEMA,
+  type Profile,
+} from "@/lib/profile";
 import { loadProfileContext } from "@/lib/profile-context";
 import { createClient } from "@/lib/supabase/server";
 import { checkUsage, logUsage } from "@/lib/usage";
@@ -25,7 +29,6 @@ const SET_PROFILE_TOOL: Anthropic.Beta.BetaTool = {
   // "auto" and strict keeps the arguments schema-valid.
   strict: true,
 };
-
 
 function fail(status: number, error: string) {
   return NextResponse.json({ error }, { status });
@@ -142,21 +145,8 @@ export async function POST() {
     return fail(500, "failed");
   }
 
-  const { data: existingProfile } = await supabase
-    .from("profiles")
-    .select("completed_at")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (!existingProfile) {
-    await supabase
-      .from("profiles")
-      .insert({ user_id: user.id, completed_at: now });
-  } else if (!existingProfile.completed_at) {
-    await supabase
-      .from("profiles")
-      .update({ completed_at: now })
-      .eq("user_id", user.id);
-  }
+  // Sets profiles.completed_at once Big Five, colour pie and traits are in.
+  await checkCompletion(supabase, user.id);
 
   return NextResponse.json({ ok: true });
 }
