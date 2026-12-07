@@ -249,3 +249,24 @@ export function readCastResults(x: unknown): CastResults | null {
     misses: Array.isArray(o.misses) ? (o.misses as CastResults["misses"]) : [],
   };
 }
+
+/** One franchise's rows from a cast, as a match: free, no call needed. */
+export function castSlice(
+  cast: CastResults,
+  franchiseName: string,
+): MatchResults | null {
+  const rows: MatchRow[] = cast.rows
+    .filter((r) => r.franchise === franchiseName)
+    .map((r) => {
+      const row: MatchRow & { franchise?: string } = { ...r };
+      delete row.franchise;
+      return row;
+    });
+  if (!rows.length) return null;
+  const names = new Set(rows.map((r) => r.name.toLowerCase()));
+  return {
+    canonical_name: franchiseName,
+    rows,
+    misses: cast.misses.filter((m) => names.has(m.name.toLowerCase())),
+  };
+}

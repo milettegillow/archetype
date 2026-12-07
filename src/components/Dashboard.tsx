@@ -14,12 +14,14 @@ import { ColourPieFlow } from "@/components/ColourPieFlow";
 import { Panel } from "@/components/Panel";
 import { SignInModal } from "@/components/SignInModal";
 import { CastResults } from "@/components/CastResults";
-import { CAST_KEY, SUGGESTED_FRANCHISES } from "@/lib/franchises";
+import { CAST_KEY } from "@/lib/franchises";
+import { FILM_FRANCHISES, FRANCHISES, TV_FRANCHISES } from "@/data/franchises";
 import { testLabel, type ScoredTest } from "@/lib/test-scores";
 import { ResultDrawer, type DrawerTarget } from "@/components/ResultDrawer";
 import { MatchResults } from "@/components/MatchResults";
 import { UploadModal } from "@/components/UploadModal";
 import {
+  castSlice,
   readCastResults,
   readMatchResults,
   type CastResults as CastResultsData,
@@ -418,6 +420,22 @@ export function Dashboard() {
     });
   }
 
+  /** A franchise's results, if there are any: from the cast, or a saved match. */
+  function franchiseResults(name: string): MatchResultsData | null {
+    return (
+      (cast ? castSlice(cast, name) : null) ??
+      matches.find((m) => m.canonical_name === name) ??
+      null
+    );
+  }
+
+  /** A chip: opens saved results for free, or matches once. */
+  function openFranchise(name: string) {
+    const saved = franchiseResults(name);
+    if (saved) setOpenMatch(saved);
+    else void runMatch(name);
+  }
+
   /** The lever: checks the profile on the server first, so it never fails silently. */
   async function openDeck(): Promise<boolean> {
     setDeckMessage(null);
@@ -546,6 +564,10 @@ export function Dashboard() {
   }
 
   const bigFiveFilled = bigFive !== null;
+  // Matches outside the chip lists, shown as buttons under the input.
+  const otherMatches = matches.filter(
+    (m) => !FRANCHISES.some((f) => f.name === m.canonical_name),
+  );
   // Complete once Big Five, colour pie and traits are saved, whatever
   // profiles.completed_at says.
   const profileComplete = Boolean(
@@ -1066,10 +1088,46 @@ export function Dashboard() {
                   </p>
                 ) : null}
               </div>
-              {casting ? <p role="status">Casting across 16 worlds…</p> : null}
+              {casting ? <p role="status">Casting across 18 worlds…</p> : null}
               {castError ? (
                 <p role="alert">{CAST_MESSAGES[castError]}</p>
               ) : null}
+              {(
+                [
+                  ["Films", FILM_FRANCHISES],
+                  ["TV", TV_FRANCHISES],
+                ] as const
+              ).map(([label, list]) => (
+                <div
+                  key={label}
+                  role="group"
+                  aria-labelledby={`chips-${label}`}
+                  className="flex items-start gap-3"
+                >
+                  <span
+                    id={`chips-${label}`}
+                    className="w-11 shrink-0 pt-1 text-ink"
+                  >
+                    {label}
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {list.map((f) => (
+                      <button
+                        key={f.slug}
+                        type="button"
+                        className="chip"
+                        data-saved={
+                          franchiseResults(f.name) ? "true" : undefined
+                        }
+                        disabled={!profileComplete || matching}
+                        onClick={() => openFranchise(f.name)}
+                      >
+                        {f.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
               <form
                 onSubmit={matchFranchise}
                 className="flex items-end gap-3 max-md:flex-col max-md:items-stretch"
@@ -1094,29 +1152,13 @@ export function Dashboard() {
                   Match
                 </button>
               </form>
-              <div className="flex flex-wrap gap-x-4 gap-y-1">
-                {SUGGESTED_FRANCHISES.map((name) => (
-                  <button
-                    key={name}
-                    type="button"
-                    className="test-btn"
-                    disabled={!profileComplete || matching}
-                    onClick={() => {
-                      setMatchInput(name);
-                      void runMatch(name);
-                    }}
-                  >
-                    <span className="test-btn-name">{name}</span>
-                  </button>
-                ))}
-              </div>
               {matching ? <p role="status">Casting…</p> : null}
               {matchError ? (
                 <p role="alert">{MATCH_MESSAGES[matchError]}</p>
               ) : null}
-              {matches.length ? (
+              {otherMatches.length ? (
                 <div className="flex flex-wrap gap-2">
-                  {matches.map((m) => (
+                  {otherMatches.map((m) => (
                     <button
                       key={m.canonical_name}
                       type="button"

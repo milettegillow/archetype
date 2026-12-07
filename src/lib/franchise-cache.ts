@@ -39,20 +39,17 @@ export function readCharacters(x: unknown): Character[] {
     : [];
 }
 
-/** Asks Haiku for a franchise's cast. `exact` asks for that many and keeps that many. */
+/** Asks Haiku for a franchise's cast, for franchises not written into the repo. */
 export async function generateFranchise(
   input: string,
-  size: { exact: number } | { min: number; max: number },
+  size: { min: number; max: number },
 ): Promise<Generated> {
-  const exact = "exact" in size;
   let response: Anthropic.Message;
   try {
     response = await anthropic.messages.create({
       model: HAIKU,
       max_tokens: 4096,
-      system: franchisePrompt(
-        exact ? `exactly ${size.exact}` : `${size.min} to ${size.max}`,
-      ),
+      system: franchisePrompt(`${size.min} to ${size.max}`),
       tools: [SET_FRANCHISE_TOOL],
       tool_choice: { type: "tool", name: "set_franchise" },
       messages: [{ role: "user", content: `Series, book or film: ${input}` }],
@@ -73,7 +70,7 @@ export async function generateFranchise(
   return {
     ok: true,
     canonical_name: cast.canonical_name,
-    characters: exact ? cast.characters.slice(0, size.exact) : cast.characters,
+    characters: cast.characters,
   };
 }
 

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { checkCompletion } from "@/lib/completion";
 import {
+  castSlice,
+  readCastResults,
   readMatchResults,
   type Character,
   type MatchResults,
@@ -11,6 +13,8 @@ import {
   findCached,
   generateFranchise,
 } from "@/lib/franchise-cache";
+import { CAST_KEY } from "@/lib/franchises";
+import { findFranchise } from "@/data/franchises";
 import {
   buildRow,
   loadMatchInputs,
@@ -56,11 +60,28 @@ export async function POST(request: Request) {
   if (!(await checkCompletion(supabase, user.id)).complete)
     return fail(403, "incomplete");
 
-  // Step 1: the cast, from the cache if we have it.
-  const cached = (await findCached(supabase, [inputSlug])).get(inputSlug);
-  let franchise = cached?.franchise;
-  let canonicalName = cached?.canonicalName ?? "";
-  let characters: Character[] = cached?.characters ?? [];
+  // Step 1: the characters. Franchises written into the repo come from
+  // there, and a saved cast already holds their results, free.
+  const known = findFranchise(inputSlug);
+  if (known) {
+    const { data: castRow } = await supabase
+      .from("matches")
+      .select("results")
+      .eq("user_id", user.id)
+      .eq("franchise", CAST_KEY)
+      .maybeSingle();
+    const cast = readCastResults(castRow?.results);
+    const slice = cast ? castSlice(cast, known.name) : null;
+    if (slice) return NextResponse.json({ franchise: known.slug, ...slice });
+  }
+
+  // Otherwise from the cache, if it's been generated before.
+  const cached = known
+    ? undefined
+    : (await findCached(supabase, [inputSlug])).get(inputSlug);
+  let franchise = known?.slug ?? cached?.franchise;
+  let canonicalName = known?.name ?? cached?.canonicalName ?? "";
+  let characters: Character[] = known?.characters ?? cached?.characters ?? [];
 
   // Reopening a saved match is free.
   if (franchise) {

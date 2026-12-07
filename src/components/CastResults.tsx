@@ -2,6 +2,7 @@
 
 import { useState, type KeyboardEvent } from "react";
 import { MatchTable, Misses, Overlay, score } from "@/components/MatchResults";
+import { FRANCHISES } from "@/data/franchises";
 import type { CastResults as Results, CastRow } from "@/lib/franchise";
 
 const TOP = 20;
@@ -13,13 +14,14 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "franchise", label: "By franchise" },
 ];
 
-/** Each franchise's best match, best first. Rows are already sorted. */
+/**
+ * Each franchise's best match: films first, then TV, in list order. Rows are
+ * sorted best first, so the first row for a franchise is its best.
+ */
 export function bestByFranchise(rows: CastRow[]): CastRow[] {
-  const seen = new Set<string>();
-  return rows.filter((r) => {
-    if (seen.has(r.franchise)) return false;
-    seen.add(r.franchise);
-    return true;
+  return FRANCHISES.flatMap((f) => {
+    const best = rows.find((r) => r.franchise === f.name);
+    return best ? [best] : [];
   });
 }
 
