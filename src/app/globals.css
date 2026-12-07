@@ -266,6 +266,42 @@ h3 {
     0 0 0 2px #1a120c;
 }
 
+/* An image inside the porthole, under the rim, and the glow drawn over it. */
+.porthole-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 9999px;
+  opacity: 0;
+  transition: opacity 400ms ease;
+}
+
+.porthole-img[data-loaded] {
+  opacity: 1;
+}
+
+.porthole-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  pointer-events: none;
+  box-shadow: inset 0 0 10px rgb(0 0 0 / 0.9);
+}
+
+.porthole[data-lit] .porthole-glow {
+  box-shadow:
+    inset 0 0 14px rgb(224 172 104 / 0.35),
+    inset 0 0 3px rgb(224 172 104 / 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .porthole-img {
+    transition: none;
+  }
+}
+
 .bulb {
   border: 2px solid #8f6435;
   background: radial-gradient(circle at 38% 32%, #2a2017, #120d09 72%);

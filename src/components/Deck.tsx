@@ -3,10 +3,10 @@
 import { isTileSystem, ResultTile } from "@/components/ResultTile";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ColourDial, Tube } from "@/components/instruments";
+import { ColourDial, PortholeWindow, Tube } from "@/components/instruments";
 import { COLOUR_HEX, COLOUR_NAMES } from "@/lib/colour-pie-bank";
 import type { DeckData, DeckResult } from "@/lib/deck";
-import { OUT_OF_STEAM } from "@/lib/display";
+import { OUT_OF_STEAM, spiritImageUrl } from "@/lib/display";
 
 const NEXT_KEYS = new Set(["ArrowDown", "ArrowRight", "PageDown"]);
 const PREV_KEYS = new Set(["ArrowUp", "ArrowLeft", "PageUp"]);
@@ -216,7 +216,14 @@ export function Deck({ deck }: { deck: DeckData }) {
             <dl className="deck-grid deck-grid-3">
               {deck.spirits.map((s) => (
                 <div key={s.title}>
-                  <dt>{s.title}</dt>
+                  <dt className="flex flex-col gap-3">
+                    <PortholeWindow
+                      lit
+                      image={spiritImageUrl(s.value)}
+                      className="h-28 w-28"
+                    />
+                    {s.title}
+                  </dt>
                   <dd className="deck-value">{s.result}</dd>
                   {s.line ? <dd className="text-ink">{s.line}</dd> : null}
                 </div>

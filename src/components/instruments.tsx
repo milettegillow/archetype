@@ -281,20 +281,60 @@ export function Reading({
 
 /* Porthole ---------------------------------------------------------------------- */
 
+/**
+ * The round window itself. With an image, it fills the window under the bronze
+ * rim, fading in, with the lit glow kept as a soft overlay on top.
+ */
+export function PortholeWindow({
+  lit,
+  image = null,
+  className = "h-16 w-16",
+}: {
+  lit: boolean;
+  image?: string | null;
+  /** Size classes. */
+  className?: string;
+}) {
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  return (
+    <div
+      aria-hidden
+      className={`porthole lift-target relative shrink-0 overflow-hidden rounded-full ${className}`}
+      data-lit={lit ? "true" : undefined}
+    >
+      {image ? (
+        // A plain img: these are small, fixed-size and already WebP.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={image}
+          alt=""
+          className="porthole-img"
+          data-loaded={loadedSrc === image ? "true" : undefined}
+          onLoad={() => setLoadedSrc(image)}
+          // An image can finish loading before React attaches onLoad.
+          ref={(img) => {
+            if (img?.complete && img.naturalWidth > 0 && loadedSrc !== image)
+              setLoadedSrc(image);
+          }}
+        />
+      ) : null}
+      <span className="porthole-glow" />
+    </div>
+  );
+}
+
 export function Porthole({
   label,
   result = null,
+  image = null,
 }: {
   label: string;
   result?: string | null;
+  image?: string | null;
 }) {
   return (
     <figure className="flex min-w-0 flex-col items-center gap-2">
-      <div
-        aria-hidden
-        className="porthole lift-target h-16 w-16 shrink-0 rounded-full"
-        data-lit={result ? "true" : undefined}
-      />
+      <PortholeWindow lit={Boolean(result)} image={result ? image : null} />
       <figcaption className="flex flex-col items-center text-center">
         <span className="text-ink">{label}</span>
         {result ? (

@@ -90,7 +90,8 @@ export const creatureSchema = {
   properties: {
     name: {
       type: "string",
-      description: "From any mythology, folklore or fairytale.",
+      description:
+        "A kind of being from mythology, folklore or fairytales, such as a kitsune, griffin, selkie or phoenix. Never a named individual, god or character.",
     },
   },
   required: ["name"],

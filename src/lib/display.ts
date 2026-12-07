@@ -69,3 +69,9 @@ export function secondaryLabel(
 
 export const OUT_OF_STEAM =
   "Archetype is out of steam for this month. Try again soon.";
+
+/** A spirit pick's saved image URL (value.image_url), if it has one. */
+export function spiritImageUrl(value: unknown): string | null {
+  const url = obj(value).image_url;
+  return typeof url === "string" && url ? url : null;
+}

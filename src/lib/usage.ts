@@ -8,7 +8,8 @@ export type UsageKind =
   | "argue"
   | "match"
   | "cast"
-  | "short_version";
+  | "short_version"
+  | "image";
 
 /**
  * Checks a per-user cap over the last 24 hours. Uses the service role so users

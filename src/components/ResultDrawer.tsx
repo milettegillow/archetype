@@ -1,5 +1,6 @@
 "use client";
 
+import { PortholeWindow } from "@/components/instruments";
 import { isTileSystem, ResultTile } from "@/components/ResultTile";
 import { COLOUR_HEX, COLOUR_NAMES, COLOURS } from "@/lib/colour-pie-bank";
 import { validateColourPie } from "@/lib/schemas";
@@ -27,6 +28,7 @@ import {
   OUT_OF_STEAM,
   resultLabel,
   secondaryLabel,
+  spiritImageUrl,
   SYSTEM_TITLES,
 } from "@/lib/display";
 import { capitalise, type Trait } from "@/lib/profile";
@@ -318,6 +320,12 @@ function SystemDetail({
       <div className="flex items-center gap-4">
         {isTileSystem(system) ? (
           <ResultTile system={system} value={value} className="h-24 w-24" />
+        ) : system === "animal" || system === "dog" || system === "creature" ? (
+          <PortholeWindow
+            lit
+            image={spiritImageUrl(value)}
+            className="h-28 w-28"
+          />
         ) : null}
         <div className="flex min-w-0 flex-col gap-1">
           <p className="font-display text-[36px] leading-tight font-medium text-bronze">

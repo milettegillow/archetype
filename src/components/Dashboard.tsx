@@ -27,7 +27,7 @@ import {
   type CastResults as CastResultsData,
   type MatchResults as MatchResultsData,
 } from "@/lib/franchise";
-import { OUT_OF_STEAM } from "@/lib/display";
+import { OUT_OF_STEAM, spiritImageUrl } from "@/lib/display";
 import {
   Bulb,
   ColourDial,
@@ -64,6 +64,8 @@ const DERIVE_MESSAGES = {
   steam: OUT_OF_STEAM,
   failed: "That didn't work. Try again.",
 } as const;
+
+const SPIRIT_KINDS = ["animal", "dog", "creature"] as const;
 
 const DECK_MESSAGES = {
   big_five: "Add your Big Five first.",
@@ -182,6 +184,8 @@ export function Dashboard() {
   );
   const [openCast, setOpenCast] = useState(false);
   const handledUserId = useRef<string | null>(null);
+  /** Spirit images already asked for on this page load, by kind and name. */
+  const askedImages = useRef(new Set<string>());
   /** Set when the header's "Sign in" opened the sign-in modal. */
   const [signInReturning, setSignInReturning] = useState(false);
   /** Set when "Edit" in a test drawer opened the upload modal. */
@@ -420,6 +424,43 @@ export function Dashboard() {
     });
   }
 
+  // Spirit images: ask once per page load for any pick without one. The
+  // route saves the URL on the row, so later loads need no call.
+  useEffect(() => {
+    if (!account) return;
+    for (const kind of SPIRIT_KINDS) {
+      const row = resultRows[kind];
+      const v = row?.value as Record<string, unknown> | undefined;
+      const name = v ? String((kind === "dog" ? v.breed : v.name) ?? "") : "";
+      if (!name || v?.image_url) continue;
+      const key = `${kind}:${name}`;
+      if (askedImages.current.has(key)) continue;
+      askedImages.current.add(key);
+      void fetch("/api/spirit-image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind }),
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { url?: string | null } | null) => {
+          const url = data?.url;
+          if (!url) return;
+          setResultRows((rows) => {
+            const current = rows[kind];
+            if (!current) return rows;
+            return {
+              ...rows,
+              [kind]: {
+                ...current,
+                value: { ...(current.value as object), image_url: url },
+              },
+            };
+          });
+        })
+        .catch(() => {});
+    }
+  }, [account, resultRows]);
+
   /** A franchise's results, if there are any: from the cast, or a saved match. */
   function franchiseResults(name: string): MatchResultsData | null {
     return (
@@ -606,7 +647,10 @@ export function Dashboard() {
       system: "creature" as const,
       result: derived.creature,
     },
-  ];
+  ].map((pick) => ({
+    ...pick,
+    image: spiritImageUrl(resultRows[pick.system]?.value),
+  }));
 
   const takeTest = (
     <a
@@ -999,7 +1043,11 @@ export function Dashboard() {
           <div className="grid grid-cols-3 items-start gap-2 md:gap-3">
             {spiritPicks.map((pick) => (
               <div key={pick.label} className="hover-lift relative min-w-0">
-                <Porthole label={pick.label} result={pick.result} />
+                <Porthole
+                  label={pick.label}
+                  result={pick.result}
+                  image={pick.image}
+                />
                 {pick.result ? (
                   <button
                     type="button"

@@ -73,8 +73,30 @@ function obj(x: unknown): Record<string, unknown> {
   return x && typeof x === "object" ? (x as Record<string, unknown>) : {};
 }
 
-/** The part of a split to draw: its colour and, optionally, its icon. */
-type Part = { key: string; colour: string; light: boolean; icon: ReactNode };
+/** The part of a split to draw: its colour and, optionally, its icon or image. */
+type Part = {
+  key: string;
+  colour: string;
+  light: boolean;
+  icon: ReactNode;
+  image: string | null;
+};
+
+/**
+ * Fills a part with its colour, or with its image under a 35% tint of the
+ * colour so the colour still reads. If the image is missing, the plain colour
+ * shows through.
+ */
+function fill(p: Part): CSSProperties {
+  if (!p.image) return { background: p.colour };
+  const tint = `${p.colour}59`;
+  return {
+    backgroundColor: p.colour,
+    backgroundImage: `linear-gradient(${tint}, ${tint}), url(${p.image})`,
+    backgroundSize: "cover",
+    backgroundPosition: "center",
+  };
+}
 
 function part(
   system: TileSystem,
@@ -84,6 +106,7 @@ function part(
   if (!name) return null;
   let option: Option | undefined;
   let icon: ReactNode = null;
+  let image: string | null = null;
   if (system === "house") {
     const house = oneOf(HOUSES, name);
     if (!house) return null;
@@ -100,6 +123,7 @@ function part(
     const t = oneOf(TEMPERAMENTS, name);
     if (!t) return null;
     option = TEMPERAMENT_OPTIONS[t];
+    image = `/temperaments/${t}.webp`;
   }
   if (!option) return null;
   return {
@@ -107,6 +131,7 @@ function part(
     colour: option.colour,
     light: Boolean(option.light),
     icon,
+    image,
   };
 }
 
@@ -187,7 +212,7 @@ export function ResultTile({
         {primary ? (
           <div
             className={`result-tile-full ${wipe("primary")}`}
-            style={{ background: primary.colour }}
+            style={fill(primary)}
           >
             {primary.icon ? (
               <span
@@ -211,7 +236,7 @@ export function ResultTile({
           <div
             key={`p-${primary.key}`}
             className={`result-tile-primary ${wipe("primary")}`}
-            style={{ background: primary.colour }}
+            style={fill(primary)}
           >
             {primary.icon ? (
               <span
@@ -225,7 +250,7 @@ export function ResultTile({
           <div
             key={`s-${secondary.key}`}
             className={`result-tile-secondary ${wipe("secondary")}`}
-            style={{ background: secondary.colour }}
+            style={fill(secondary)}
           >
             {secondary.icon ? (
               <span
