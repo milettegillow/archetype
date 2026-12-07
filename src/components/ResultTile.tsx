@@ -1,5 +1,7 @@
+"use client";
+
 import { Droplet, Flame, Mountain, Wind, type LucideIcon } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import {
   BadgerIcon,
   LionIcon,
@@ -83,19 +85,52 @@ type Part = {
 };
 
 /**
- * Fills a part with its colour, or with its image under a 35% tint of the
- * colour so the colour still reads. If the image is missing, the plain colour
- * shows through.
+ * Draws one part: its colour, then its image cover-fit under a 35% tint of the
+ * colour so the colour still reads. The icon only shows if there is no image
+ * or the image fails to load.
  */
-function fill(p: Part): CSSProperties {
-  if (!p.image) return { background: p.colour };
-  const tint = `${p.colour}59`;
-  return {
-    backgroundColor: p.colour,
-    backgroundImage: `linear-gradient(${tint}, ${tint}), url(${p.image})`,
-    backgroundSize: "cover",
-    backgroundPosition: "center",
-  };
+function PartFill({
+  part: p,
+  className,
+  iconClass,
+}: {
+  part: Part;
+  className: string;
+  iconClass: string;
+}) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const showImage = p.image !== null && failed !== p.image;
+  const markFailed = () => setFailed(p.image);
+  return (
+    <div className={className} style={{ background: p.colour }}>
+      {showImage ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={p.image!}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+            onError={markFailed}
+            ref={(img) => {
+              // An image that failed before hydration never fires onError.
+              if (img?.complete && img.naturalWidth === 0) markFailed();
+            }}
+          />
+          <span
+            className="absolute inset-0"
+            style={{ background: `${p.colour}59` }}
+          />
+        </>
+      ) : p.icon ? (
+        <span
+          className={iconClass}
+          style={{ color: p.light ? DARK_ICON : LIGHT_ICON }}
+        >
+          {p.icon}
+        </span>
+      ) : null}
+    </div>
+  );
 }
 
 function part(
@@ -113,12 +148,14 @@ function part(
     option = HOUSE_OPTIONS[house];
     const Icon = HOUSE_ICONS[house];
     icon = <Icon className={iconClass} />;
+    image = `/houses/${house.toLowerCase()}.webp`;
   } else if (system === "element") {
     const element = oneOf(ELEMENTS, name);
     if (!element) return null;
     option = ELEMENT_OPTIONS[element];
     const Icon = option.icon as LucideIcon;
     icon = <Icon className={iconClass} strokeWidth={2} aria-hidden />;
+    image = `/elements/${element}.webp`;
   } else if (system === "temperament") {
     const t = oneOf(TEMPERAMENTS, name);
     if (!t) return null;
@@ -210,19 +247,11 @@ export function ResultTile({
     return (
       <div aria-hidden className={`result-tile ${className}`} style={style}>
         {primary ? (
-          <div
+          <PartFill
+            part={primary}
             className={`result-tile-full ${wipe("primary")}`}
-            style={fill(primary)}
-          >
-            {primary.icon ? (
-              <span
-                className="result-tile-icon-single"
-                style={{ color: primary.light ? DARK_ICON : LIGHT_ICON }}
-              >
-                {primary.icon}
-              </span>
-            ) : null}
-          </div>
+            iconClass="result-tile-icon-single"
+          />
         ) : null}
         <span className="result-tile-ring" />
       </div>
@@ -233,34 +262,18 @@ export function ResultTile({
     <div aria-hidden className={`result-tile ${className}`} style={style}>
       {filled ? (
         <>
-          <div
+          <PartFill
             key={`p-${primary.key}`}
+            part={primary}
             className={`result-tile-primary ${wipe("primary")}`}
-            style={fill(primary)}
-          >
-            {primary.icon ? (
-              <span
-                className="result-tile-icon-primary"
-                style={{ color: primary.light ? DARK_ICON : LIGHT_ICON }}
-              >
-                {primary.icon}
-              </span>
-            ) : null}
-          </div>
-          <div
+            iconClass="result-tile-icon-primary"
+          />
+          <PartFill
             key={`s-${secondary.key}`}
+            part={secondary}
             className={`result-tile-secondary ${wipe("secondary")}`}
-            style={fill(secondary)}
-          >
-            {secondary.icon ? (
-              <span
-                className="result-tile-icon-secondary"
-                style={{ color: secondary.light ? DARK_ICON : LIGHT_ICON }}
-              >
-                {secondary.icon}
-              </span>
-            ) : null}
-          </div>
+            iconClass="result-tile-icon-secondary"
+          />
         </>
       ) : null}
       <svg

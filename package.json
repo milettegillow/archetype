@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test src/lib/__tests__/*.test.ts"
+    "test": "tsx --test src/lib/__tests__/*.test.ts",
+    "gen:tiles": "tsx scripts/generate-tiles.ts all"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
