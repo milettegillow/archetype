@@ -164,6 +164,9 @@ export function Dashboard() {
   const [colourPie, setColourPie] = useState<ColourPieValue | null>(null);
   const [flow, setFlow] = useState<"closed" | "open" | "autoSubmit">("closed");
   const [resultRows, setResultRows] = useState<Record<string, ResultRow>>({});
+  // TODO: remove once spirit images are confirmed working. Shows the route's
+  // error under each porthole.
+  const [imageErrors, setImageErrors] = useState<Record<string, string>>({});
   const [drawer, setDrawer] = useState<{
     target: DrawerTarget;
     autoMessage: string | null;
@@ -441,10 +444,19 @@ export function Dashboard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ kind }),
       })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data: { url?: string | null } | null) => {
+        .then((res) =>
+          res.json().catch(() => ({ error: `HTTP ${res.status}` })),
+        )
+        .then((data: { url?: string | null; error?: string } | null) => {
           const url = data?.url;
-          if (!url) return;
+          if (!url) {
+            // TODO: remove with imageErrors.
+            setImageErrors((e) => ({
+              ...e,
+              [kind]: data?.error ?? "No image returned",
+            }));
+            return;
+          }
           setResultRows((rows) => {
             const current = rows[kind];
             if (!current) return rows;
@@ -457,7 +469,10 @@ export function Dashboard() {
             };
           });
         })
-        .catch(() => {});
+        .catch((err: unknown) =>
+          // TODO: remove with imageErrors.
+          setImageErrors((e) => ({ ...e, [kind]: String(err) })),
+        );
     }
   }, [account, resultRows]);
 
@@ -677,7 +692,7 @@ export function Dashboard() {
     <button
       key="type"
       type="button"
-      className="btn max-md:order-2"
+      className={`btn max-md:order-2 ${bigFiveFilled ? "" : "btn-primary"}`}
       onClick={openBigFive}
     >
       {bigFiveFilled ? "Edit" : "Type it in"}
@@ -982,7 +997,7 @@ export function Dashboard() {
                 <ColourDial displaySize={170} lit={[]} />
                 <button
                   type="button"
-                  className="btn"
+                  className="btn btn-primary"
                   onClick={() => setFlow("open")}
                 >
                   Start
@@ -1026,7 +1041,7 @@ export function Dashboard() {
             <div className="mt-2 flex flex-col items-center gap-2">
               <button
                 type="button"
-                className="btn"
+                className="btn btn-primary"
                 disabled={deriving}
                 onClick={() => setModal("confirmRead")}
               >
@@ -1048,6 +1063,12 @@ export function Dashboard() {
                   result={pick.result}
                   image={pick.image}
                 />
+                {/* TODO: remove with imageErrors. */}
+                {pick.result && !pick.image && imageErrors[pick.system] ? (
+                  <p className="mt-1 text-center text-[11px] leading-tight break-words text-ink/70">
+                    {imageErrors[pick.system]}
+                  </p>
+                ) : null}
                 {pick.result ? (
                   <button
                     type="button"
@@ -1066,159 +1087,163 @@ export function Dashboard() {
           settled={Boolean(derived.traits)}
           className="lg:col-span-3"
         >
-          <div className="flex flex-wrap items-center gap-6 max-md:flex-col max-md:items-stretch max-md:gap-4">
-            <ul className="flex flex-wrap gap-3 max-md:grid max-md:grid-cols-3 max-md:gap-x-2 max-md:gap-y-4">
-              {Array.from({ length: 6 }, (_, i) => {
-                const trait = derived.traits?.[i];
-                return (
-                  <li
-                    key={i}
-                    className={`hover-lift relative flex flex-col items-center gap-1 text-center ${derived.traits ? "w-[92px] max-md:w-auto" : ""}`}
-                  >
-                    <Bulb lit={Boolean(trait)} delay={i * 150} />
-                    {trait ? (
-                      <>
-                        <span className="text-ink">
-                          {capitalise(trait.name)}
-                        </span>
-                        <button
-                          type="button"
-                          className="hit-area"
-                          aria-label={capitalise(trait.name)}
-                          onClick={() =>
-                            setDrawer({
-                              target: { kind: "trait", trait },
-                              autoMessage: null,
-                            })
-                          }
-                        />
-                      </>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-            <div className="flex min-w-[260px] flex-1 flex-col gap-2 max-md:w-full max-md:min-w-0">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={!profileComplete || casting}
-                  onClick={() => void castMe()}
+          <ul className="grid grid-cols-6 gap-2 md:gap-4">
+            {Array.from({ length: 6 }, (_, i) => {
+              const trait = derived.traits?.[i];
+              return (
+                <li
+                  key={i}
+                  className="hover-lift relative flex min-w-0 flex-col items-center gap-1 text-center"
                 >
-                  {cast ? "Recast" : "Cast me"}
-                </button>
-                {cast ? (
-                  <p className="flex flex-wrap items-baseline gap-x-1 gap-y-1">
-                    {cast.rows.slice(0, 3).map((row, i, top) => (
-                      <span key={`${row.franchise}-${row.name}`}>
-                        <button
-                          type="button"
-                          className="cast-name"
-                          onClick={() => setOpenCast(true)}
-                        >
-                          {row.name}
-                        </button>
-                        {i < top.length - 1 ? (
-                          <span className="font-display text-[18px] text-bronze">
-                            ,
-                          </span>
-                        ) : null}
+                  <Bulb lit={Boolean(trait)} delay={i * 150} />
+                  {trait ? (
+                    <>
+                      <span className="break-words text-ink max-md:text-[14px]">
+                        {capitalise(trait.name)}
                       </span>
-                    ))}
+                      <button
+                        type="button"
+                        className="hit-area"
+                        aria-label={capitalise(trait.name)}
+                        onClick={() =>
+                          setDrawer({
+                            target: { kind: "trait", trait },
+                            autoMessage: null,
+                          })
+                        }
+                      />
+                    </>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </Panel>
+
+        <Panel
+          settled={Boolean(cast)}
+          active={Boolean(profileComplete)}
+          className="lg:col-span-3"
+          alignTop
+        >
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-x-5 gap-y-3 max-md:flex-col max-md:items-stretch">
+              <h2 className="text-[20px] text-ink md:mr-auto md:text-[22px]">
+                Characters
+              </h2>
+              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 max-md:order-last">
+                {casting ? (
+                  <p role="status">Casting across 18 worlds…</p>
+                ) : cast ? (
+                  <>
+                    <p className="flex flex-wrap items-baseline gap-x-1">
+                      {cast.rows.slice(0, 3).map((row, i, top) => (
+                        <span key={`${row.franchise}-${row.name}`}>
+                          <button
+                            type="button"
+                            className="cast-name"
+                            onClick={() => setOpenCast(true)}
+                          >
+                            {row.name}
+                          </button>
+                          {i < top.length - 1 ? (
+                            <span className="font-display text-[18px] text-bronze">
+                              ,
+                            </span>
+                          ) : null}
+                        </span>
+                      ))}
+                    </p>
                     <button
                       type="button"
-                      className="text-btn ml-3"
+                      className="text-btn"
                       onClick={() => setOpenCast(true)}
                     >
                       See all
                     </button>
-                  </p>
+                  </>
                 ) : null}
               </div>
-              {casting ? <p role="status">Casting across 18 worlds…</p> : null}
-              {castError ? (
-                <p role="alert">{CAST_MESSAGES[castError]}</p>
-              ) : null}
-              {(
-                [
-                  ["Films", FILM_FRANCHISES],
-                  ["TV", TV_FRANCHISES],
-                ] as const
-              ).map(([label, list]) => (
-                <div
-                  key={label}
-                  role="group"
-                  aria-labelledby={`chips-${label}`}
-                  className="flex items-start gap-3"
-                >
-                  <span
-                    id={`chips-${label}`}
-                    className="w-11 shrink-0 pt-1 text-ink"
-                  >
-                    {label}
-                  </span>
-                  <div className="flex flex-wrap gap-2">
-                    {list.map((f) => (
-                      <button
-                        key={f.slug}
-                        type="button"
-                        className="chip"
-                        data-saved={
-                          franchiseResults(f.name) ? "true" : undefined
-                        }
-                        disabled={!profileComplete || matching}
-                        onClick={() => openFranchise(f.name)}
-                      >
-                        {f.name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-              <form
-                onSubmit={matchFranchise}
-                className="flex items-end gap-3 max-md:flex-col max-md:items-stretch"
+              <button
+                type="button"
+                className="btn btn-primary max-md:min-h-11 max-md:w-full"
+                disabled={!profileComplete || casting}
+                onClick={() => void castMe()}
               >
-                <div className="flex flex-1 flex-col gap-1">
-                  <label htmlFor="characters-input">Characters</label>
-                  <input
-                    id="characters-input"
-                    className="field"
-                    placeholder="Any series, book or film"
-                    maxLength={100}
-                    value={matchInput}
-                    disabled={!profileComplete || matching}
-                    onChange={(e) => setMatchInput(e.target.value)}
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="btn max-md:min-h-11 max-md:w-full"
-                  disabled={!profileComplete || matching || !matchInput.trim()}
-                >
-                  Match
-                </button>
-              </form>
-              {matching ? <p role="status">Casting…</p> : null}
-              {matchError ? (
-                <p role="alert">{MATCH_MESSAGES[matchError]}</p>
-              ) : null}
-              {otherMatches.length ? (
-                <div className="flex flex-wrap gap-2">
-                  {otherMatches.map((m) => (
+                {casting ? "Casting…" : cast ? "Recast" : "Cast me"}
+              </button>
+            </div>
+            {castError ? <p role="alert">{CAST_MESSAGES[castError]}</p> : null}
+            {(
+              [
+                ["Films", FILM_FRANCHISES],
+                ["TV", TV_FRANCHISES],
+              ] as const
+            ).map(([label, list]) => (
+              <div
+                key={label}
+                role="group"
+                aria-labelledby={`chips-${label}`}
+                className="flex items-center gap-3"
+              >
+                <span id={`chips-${label}`} className="w-12 shrink-0 text-ink">
+                  {label}
+                </span>
+                <div className="chip-row min-w-0 flex-1">
+                  {list.map((f) => (
                     <button
-                      key={m.canonical_name}
+                      key={f.slug}
                       type="button"
-                      className="btn btn-sm"
-                      onClick={() => setOpenMatch(m)}
+                      className="chip"
+                      data-saved={franchiseResults(f.name) ? "true" : undefined}
+                      disabled={!profileComplete || matching}
+                      onClick={() => openFranchise(f.name)}
                     >
-                      {m.canonical_name}
+                      {f.name}
                     </button>
                   ))}
                 </div>
-              ) : null}
-            </div>
+              </div>
+            ))}
+            <form onSubmit={matchFranchise} className="flex items-center gap-3">
+              <label htmlFor="characters-input" className="sr-only">
+                Any other series, book or film
+              </label>
+              <input
+                id="characters-input"
+                className="field min-w-0 flex-1"
+                placeholder="Any other series, book or film"
+                maxLength={100}
+                value={matchInput}
+                disabled={!profileComplete || matching}
+                onChange={(e) => setMatchInput(e.target.value)}
+              />
+              <button
+                type="submit"
+                className="btn btn-primary max-md:min-h-11"
+                disabled={!profileComplete || matching || !matchInput.trim()}
+              >
+                Match
+              </button>
+            </form>
+            {matching ? <p role="status">Casting…</p> : null}
+            {matchError ? (
+              <p role="alert">{MATCH_MESSAGES[matchError]}</p>
+            ) : null}
+            {otherMatches.length ? (
+              <div className="flex flex-wrap gap-2">
+                {otherMatches.map((m) => (
+                  <button
+                    key={m.canonical_name}
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setOpenMatch(m)}
+                  >
+                    {m.canonical_name}
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
         </Panel>
       </div>

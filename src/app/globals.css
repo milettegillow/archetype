@@ -1099,14 +1099,27 @@ h3 {
   outline-offset: 1px;
 }
 
-/* The main action in a modal. */
+/* Copper: the single main action in each place. */
 .btn-primary {
-  border-color: #e0ac68;
-  background: linear-gradient(#4a3522, #33251a);
+  border-color: #c9774f;
+  background: #9a4a2c;
+  color: #f7e7d4;
+  transition:
+    border-color 150ms,
+    background 150ms,
+    box-shadow 150ms;
 }
 
-.btn-primary:hover {
-  background: linear-gradient(#56402a, #3b2a1d);
+.btn-primary:hover:not(:disabled),
+.btn-primary:focus-visible {
+  border-color: #c9774f;
+  background: #a8553a;
+  box-shadow: 0 0 12px rgba(201, 119, 79, 0.45);
+}
+
+.btn-primary:disabled {
+  opacity: 0.45;
+  box-shadow: none;
 }
 
 /* A plain text button: no underline until hovered or focused. */
@@ -1232,22 +1245,23 @@ h3 {
 /* Franchise chips: compact, dashed until there are results, then solid. */
 .chip {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
-  min-height: 32px;
-  padding: 0 10px;
+  height: 32px;
+  padding: 0 12px;
+  white-space: nowrap;
   border-radius: 9999px;
-  border: 1.5px dashed #8f6435;
+  border: 1px solid transparent;
+  background: #2a1f15;
   color: #ecdcc4;
   cursor: pointer;
 }
 
 .chip[data-saved] {
-  border-style: solid;
-  border-color: #c08c52;
+  border-color: #8f6435;
 }
 
-.chip:hover {
-  border-color: #e0ac68;
+.chip:hover:not(:disabled) {
   color: #e0ac68;
 }
 
@@ -1259,6 +1273,19 @@ h3 {
 .chip:disabled {
   cursor: not-allowed;
   opacity: 0.55;
-  color: #ecdcc4;
-  border-color: #8f6435;
+}
+
+/* One line of chips that scrolls sideways, fading at the right edge. The end
+   padding lets the last chip clear the fade. */
+.chip-row {
+  display: flex;
+  gap: 8px;
+  padding: 6px 40px 6px 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+}
+
+.chip-row::-webkit-scrollbar {
+  display: none;
 }

@@ -168,7 +168,7 @@ export function SignInModal({
           <div>
             <button
               type="submit"
-              className="btn"
+              className="btn btn-primary"
               disabled={verifying || !isValidOtp(code)}
             >
               Sign in
@@ -222,7 +222,7 @@ export function SignInModal({
           <p role="alert">That didn&apos;t send. Try again.</p>
         ) : null}
         <div className="flex gap-3">
-          <button type="submit" className="btn" disabled={sending}>
+          <button type="submit" className="btn btn-primary" disabled={sending}>
             Send code
           </button>
           <button type="button" className="btn" onClick={onClose}>
